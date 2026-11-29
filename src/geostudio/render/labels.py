@@ -1,7 +1,5 @@
 """Where labels go. This is the basic placement; collision scoring comes with composition."""
 
-import math
-
 from geostudio.model.geometry import (
     Point,
     cross,
@@ -44,7 +42,8 @@ def place_in_angle(
     half_w = (shape.right - shape.left) / 2
     half_h = (shape.top - shape.bottom) / 2
     radius = first_radius + gap * 0.6 + box_reach(shape, bisector) * 0.8
-    limit = radius + max(2.5 * first_radius, 3 * math.hypot(half_w, half_h))
+    # Further out than this the label no longer reads as belonging to the angle.
+    limit = radius + 1.5 * first_radius
     edges = list(zip(polygon, [*polygon[1:], polygon[0]], strict=True)) if polygon else []
 
     while radius <= limit:

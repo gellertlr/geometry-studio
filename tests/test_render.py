@@ -124,3 +124,11 @@ def test_diagram_helpers() -> None:
     assert diagram.used_labels() == {"A", "B", "C"}
     with pytest.raises(KeyError):
         diagram.shape("nope")
+
+
+def test_cramped_angle_label_gets_a_leader_instead_of_drifting_away() -> None:
+    diagram = SAMPLES["exterior_and_tight_angle"]()
+    label = next(
+        i for i in render(diagram).items if isinstance(i, Text) and i.key == "shape1/angle/1"
+    )
+    assert (label.centre - diagram.shapes[0].points[1]).length < 25
