@@ -10,3 +10,4 @@
 - Geometry maths, triangle types with editing constraints, and annotations.
 - SVG renderer with outlined DejaVu text, basic label placement and golden-file tests.
 - Diagram JSON serialisation.
+- Editor with shape gallery, canvas dragging, property panel and unlimited undo/redo.

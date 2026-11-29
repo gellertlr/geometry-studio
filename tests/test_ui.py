@@ -1,0 +1,245 @@
+"""Drive the editor the way a user would, with a headless Qt."""
+
+from collections.abc import Iterator
+
+import pytest
+from PySide6.QtCore import QEvent, QObject, QPointF, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLineEdit, QSpinBox
+
+from geostudio.app import create_application
+from geostudio.model.annotations import ConstructionKind
+from geostudio.model.geometry import Point, distance
+from geostudio.model.shapes import Triangle, TriangleKind
+from geostudio.render.primitives import Text
+from geostudio.ui.canvas import Target
+from geostudio.ui.main_window import MainWindow
+
+
+@pytest.fixture
+def window() -> Iterator[MainWindow]:
+    app = create_application([])
+    window = MainWindow()
+    window.resize(1366, 768)
+    window.show()
+    app.processEvents()
+    yield window
+    window.close()
+
+
+def settle() -> None:
+    QApplication.processEvents()
+    QApplication.processEvents()
+
+
+def shape(window: MainWindow) -> Triangle:
+    selected = window.editor.selected
+    assert selected is not None
+    return selected
+
+
+def mouse(window: MainWindow, kind: QEvent.Type, at: QPointF) -> None:
+    pressed = Qt.MouseButton.NoButton
+    if kind != QEvent.Type.MouseButtonRelease:
+        pressed = Qt.MouseButton.LeftButton
+    event = QMouseEvent(
+        kind,
+        at,
+        window.canvas.mapToGlobal(at),
+        Qt.MouseButton.LeftButton,
+        pressed,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    QApplication.sendEvent(window.canvas, event)
+
+
+def drag(window: MainWindow, start: QPointF, end: QPointF) -> None:
+    mouse(window, QEvent.Type.MouseButtonPress, start)
+    mouse(window, QEvent.Type.MouseMove, end)
+    mouse(window, QEvent.Type.MouseButtonRelease, end)
+    settle()
+
+
+def find[W: QObject](window: MainWindow, widget_class: type[W], name: str) -> W:
+    widget = window.panel.findChild(widget_class, name)
+    assert widget is not None, name
+    return widget
+
+
+def type_into(window: MainWindow, name: str, text: str) -> None:
+    field = find(window, QLineEdit, name)
+    field.setText(text)
+    field.setModified(True)
+    field.editingFinished.emit()
+    settle()
+
+
+def add(window: MainWindow, kind: TriangleKind) -> Triangle:
+    window.editor.add_triangle(kind)
+    window.canvas.fit()
+    settle()
+    return shape(window)
+
+
+def test_gallery_adds_distinctly_labelled_shapes(window: MainWindow) -> None:
+    for row in (1, 2):
+        window.gallery.itemClicked.emit(window.gallery.item(row))
+    first, second = window.editor.diagram.shapes
+    assert [m.label for m in second.vertices] == ["D", "E", "F"]
+    assert min(p.x for p in second.points) > max(p.x for p in first.points)
+
+
+def test_dragging_a_vertex_keeps_the_constraint_and_is_one_undo_step(window: MainWindow) -> None:
+    before = add(window, TriangleKind.EQUILATERAL)
+    start = window.canvas.to_screen(before.points[2])
+    drag(window, start, start + QPointF(40, 25))
+    after = shape(window)
+    assert after.points != before.points
+    assert after.side_lengths() == pytest.approx([after.side_length(0)] * 3)
+    window.undo_action.trigger()
+    assert shape(window).points == before.points
+    window.redo_action.trigger()
+    assert shape(window).points == after.points
+
+
+def test_dragging_the_body_moves_and_the_rotate_handle_turns(window: MainWindow) -> None:
+    before = add(window, TriangleKind.SCALENE)
+    middle = window.canvas.to_screen(
+        (before.points[0] + before.points[1] + before.points[2]) * (1 / 3)
+    )
+    drag(window, middle, middle + QPointF(30, 0))
+    moved = shape(window)
+    assert moved.points[0].x > before.points[0].x
+    assert moved.side_lengths() == pytest.approx(before.side_lengths())
+    handle = window.canvas.rotate_handle(moved)
+    drag(window, handle, handle + QPointF(60, 20))
+    assert shape(window).points != moved.points
+    assert shape(window).side_lengths() == pytest.approx(before.side_lengths())
+
+
+def test_dragging_a_label_nudges_only_the_label(window: MainWindow) -> None:
+    before = add(window, TriangleKind.SCALENE)
+    assert window.canvas._rendering is not None
+    label = next(
+        i
+        for i in window.canvas._rendering.items
+        if isinstance(i, Text) and i.key == "shape1/vertex/0"
+    )
+    start = window.canvas.to_screen(label.centre + Point(0, 1))
+    drag(window, start, start + QPointF(24, -12))
+    assert shape(window).points == before.points
+    assert shape(window).vertices[0].offset.x == pytest.approx(24 / window.canvas.scale)
+
+
+def test_clicking_empty_space_deselects(window: MainWindow) -> None:
+    add(window, TriangleKind.SCALENE)
+    drag(window, QPointF(5, 5), QPointF(5, 5))
+    assert window.editor.selected is None
+
+
+def test_arrow_keys_nudge_and_delete_removes(window: MainWindow) -> None:
+    before = add(window, TriangleKind.SCALENE)
+    for _ in range(3):
+        key = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Right, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(window.canvas, key)
+    assert shape(window).points[0] == before.points[0] + Point(3, 0)
+    window.undo_action.trigger()
+    assert shape(window).points == before.points
+    window.delete_action.trigger()
+    assert window.editor.diagram.shapes == []
+    assert window.editor.selected is None
+
+
+def test_typed_values_use_comma_and_refuse_impossible_input(window: MainWindow) -> None:
+    add(window, TriangleKind.SCALENE)
+    type_into(window, "length1", "7,5")
+    assert shape(window).side_length(1) == pytest.approx(75)
+    type_into(window, "degrees1", "50°")
+    assert shape(window).angle(1) == pytest.approx(50)
+    points = shape(window).points
+    type_into(window, "length0", "99")
+    assert shape(window).points == points
+    assert "add up" in window.statusBar().currentMessage()
+    type_into(window, "length0", "abc")
+    assert "not a number" in window.statusBar().currentMessage()
+
+
+def test_definition_of_done_isosceles_through_the_panel(window: MainWindow) -> None:
+    add(window, TriangleKind.ISOSCELES)
+    type_into(window, "angle0_label", "40°")
+    type_into(window, "angle1_label", "x")
+    type_into(window, "degrees0", "40")
+    for name in ("ticks0", "ticks2"):
+        find(window, QSpinBox, name).setValue(1)
+        settle()
+    for name in ("angle0_style", "angle1_style", "angle2_style"):
+        find(window, QComboBox, name).activated.emit(1)
+        settle()
+    t = shape(window)
+    assert t.angle(0) == pytest.approx(40)
+    assert distance(t.points[0], t.points[1]) == pytest.approx(distance(t.points[0], t.points[2]))
+    assert [m.ticks for m in t.sides] == [1, 0, 1]
+    assert [m.label for m in t.angles] == ["40°", "x", ""]
+
+
+def test_type_change_extras_and_warning(window: MainWindow) -> None:
+    add(window, TriangleKind.SCALENE)
+    kinds = list(TriangleKind)
+    find(window, QComboBox, "kind").activated.emit(kinds.index(TriangleKind.RIGHT))
+    settle()
+    assert shape(window).angle(shape(window).special_vertex) == pytest.approx(90)
+    find(window, QComboBox, "special").activated.emit(2)
+    settle()
+    assert shape(window).angle(2) == pytest.approx(90)
+    find(window, QCheckBox, "altitude2").setChecked(True)
+    settle()
+    type_into(window, "altitude2_foot", "D")
+    assert shape(window).constructions[0].kind == ConstructionKind.ALTITUDE
+    assert shape(window).constructions[0].foot_label == "D"
+    find(window, QCheckBox, "exterior0").setChecked(True)
+    settle()
+    type_into(window, "exterior0_label", "y")
+    assert shape(window).exterior_angles[0].mark.label == "y"
+
+
+def test_page_settings_when_nothing_is_selected(window: MainWindow) -> None:
+    settle()
+    find(window, QCheckBox, "not_to_scale").setChecked(True)
+    settle()
+    type_into(window, "note", "Figure 1")
+    assert [n.text for n in window.editor.diagram.notes] == ["Not drawn to scale", "Figure 1"]
+    find(window, QComboBox, "separator").activated.emit(1)
+    assert window.editor.diagram.decimal_separator == "."
+
+
+@pytest.mark.parametrize("part", ["vertex", "angle", "side", "body"])
+def test_context_menus(window: MainWindow, part: str) -> None:
+    add(window, TriangleKind.SCALENE)
+    menu = window.canvas.context_menu(Target(part, "shape1", 1))
+    # Choose the second entry: a real change for each kind of menu.
+    actions = [a for a in menu.actions() if not a.isSeparator()]
+    actions[min(1, len(actions) - 1)].trigger()
+    if part in ("vertex", "angle"):
+        assert window.editor.diagram.shapes[0].angles[1].style == "arc"
+    elif part == "side":
+        assert window.editor.diagram.shapes[0].sides[1].ticks == 1
+    else:
+        assert window.editor.diagram.shapes == []
+
+
+def test_fits_a_1366_by_768_screen(window: MainWindow) -> None:
+    add(window, TriangleKind.SCALENE)
+    assert window.minimumSizeHint().width() <= 1366
+    assert window.minimumSizeHint().height() <= 700
+
+
+def test_late_commit_changes_the_shape_the_field_belonged_to(window: MainWindow) -> None:
+    add(window, TriangleKind.SCALENE)
+    field = find(window, QLineEdit, "vertex0")
+    field.setText("P")
+    field.setModified(True)
+    window.editor.add_triangle(TriangleKind.SCALENE)  # selection moves before the commit
+    field.editingFinished.emit()
+    first, second = window.editor.diagram.shapes
+    assert first.vertices[0].label == "P"
+    assert second.vertices[0].label == "D"

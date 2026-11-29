@@ -3,7 +3,7 @@
 A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
 Grade 7-9 maths question papers (South African CAPS).
 
-**Status:** early development. Milestones 1 and 2 of 9 are done.
+**Status:** early development. Milestones 1 to 3 of 9 are done.
 The full specification is in [SPEC.md](SPEC.md).
 
 ## Install
@@ -36,14 +36,29 @@ Standalone builds arrive in milestone 9.
 
 ## Features
 
-In the model and renderer (the editor arrives in milestone 3):
-
 - Triangles: scalene, isosceles, equilateral, right-angled, right-angled isosceles, acute, obtuse,
   with the type held while editing.
 - Altitude, median, angle bisector, perpendicular bisector and exterior angles.
 - Vertex labels, angle arcs, right-angle squares, angle and side labels, ticks, parallel arrows,
   dashed and dotted lines, grey fill and notes.
 - SVG output with text drawn as outlines, so it looks the same on every computer.
+- Editor: shape gallery, drag vertices, labels and whole shapes, rotate, flip, typed side lengths
+  and angles (decimal comma), right-click markings, unlimited undo and redo, grid, zoom and pan.
+
+Export arrives in milestone 4.
+
+## Using the editor
+
+| Action | How |
+|---|---|
+| Add a shape | Click it in the list on the left |
+| Reshape | Drag a square handle at a vertex |
+| Move or rotate | Drag inside the shape, or drag the round handle above it |
+| Move a label | Drag the label |
+| Markings | Right-click a corner or side, or use the panel on the right |
+| Nudge | Arrow keys (1 mm; with Shift 0,2 mm) |
+| Zoom and pan | Mouse wheel; drag empty space or drag with the middle button |
+| Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
 
 ## Licence
 

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from geostudio import __version__
 from geostudio.ui.main_window import MainWindow
+from geostudio.ui.theme import apply_light_theme
 
 
 def create_application(argv: list[str]) -> QApplication:
@@ -22,6 +23,7 @@ def create_application(argv: list[str]) -> QApplication:
 def main() -> int:
     """Open the main window and run until it is closed."""
     app = create_application(sys.argv)
+    apply_light_theme(app)
     window = MainWindow()
     window.show()
     return app.exec()
