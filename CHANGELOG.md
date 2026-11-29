@@ -12,3 +12,5 @@
 - Diagram JSON serialisation.
 - Editor with shape gallery, canvas dragging, property panel and unlimited undo/redo.
 - Export to PNG, SVG, PDF and the clipboard, with DPI, margin, background and width options.
+- Quadrilaterals, regular polygons and circles with all their features.
+- Hatching, midpoint and intersection points.

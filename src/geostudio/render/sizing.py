@@ -4,7 +4,8 @@ import copy
 
 from geostudio.model.document import Diagram
 from geostudio.model.formatting import format_length
-from geostudio.model.geometry import Point
+from geostudio.model.geometry import Point, distance
+from geostudio.model.shapes import Circle, ElementKind
 from geostudio.render.style import EXAM, Style
 from geostudio.render.svg import DEFAULT_MARGIN, Rendering, render
 
@@ -20,10 +21,14 @@ def scaled(diagram: Diagram, factor: float) -> Diagram:
     Computed labels would show the new size, so they are written out first.
     """
     result = copy.deepcopy(diagram)
+    separator = diagram.decimal_separator
     for shape in result.shapes:
+        if isinstance(shape, Circle):
+            _scale_circle(shape, factor, separator)
+            continue
         for index, side in enumerate(shape.sides):
             if side.show_value and not side.label:
-                side.label = format_length(shape.side_length(index), diagram.decimal_separator)
+                side.label = format_length(shape.side_length(index), separator)
         shape.points = [p * factor for p in shape.points]
         for exterior in shape.exterior_angles:
             exterior.length *= factor
@@ -31,6 +36,21 @@ def scaled(diagram: Diagram, factor: float) -> Diagram:
         if note.position is not None:
             note.position = Point(note.position.x * factor, note.position.y * factor)
     return result
+
+
+def _scale_circle(circle: Circle, factor: float, separator: str) -> None:
+    for element in circle.elements:
+        mark = element.mark
+        if mark.show_value and not mark.label:
+            length = circle.radius
+            if element.kind == ElementKind.DIAMETER:
+                length = 2 * circle.radius
+            elif element.kind in (ElementKind.CHORD, ElementKind.SEGMENT):
+                length = distance(*(circle.point_at(t) for t in element.at))
+            mark.label = format_length(length, separator)
+        element.length *= factor
+    circle.middle = circle.middle * factor
+    circle.radius *= factor
 
 
 def render_for_export(

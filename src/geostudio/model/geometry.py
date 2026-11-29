@@ -150,3 +150,30 @@ def point_in_polygon(point: Point, polygon: Sequence[Point]) -> bool:
             if point.x < crossing:
                 inside = not inside
     return inside
+
+
+def segments_cross(p1: Point, p2: Point, p3: Point, p4: Point) -> bool:
+    """Whether segment p1p2 properly crosses segment p3p4."""
+    d1, d2 = cross(p2 - p1, p3 - p1), cross(p2 - p1, p4 - p1)
+    d3, d4 = cross(p4 - p3, p1 - p3), cross(p4 - p3, p2 - p3)
+    return d1 * d2 < 0 and d3 * d4 < 0
+
+
+def hatch_segments(
+    polygon: Sequence[Point], spacing: float, degrees: float = 45.0
+) -> list[tuple[Point, Point]]:
+    """Parallel segments filling a polygon, `spacing` apart and tilted by `degrees`."""
+    turned = [p.rotated(-degrees) for p in polygon]
+    edges = list(zip(turned, [*turned[1:], turned[0]], strict=True))
+    low, high = min(p.y for p in turned), max(p.y for p in turned)
+    segments = []
+    y = low + spacing / 2
+    while y < high:
+        crossings = sorted(
+            a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x) for a, b in edges if (a.y > y) != (b.y > y)
+        )
+        for left, right in zip(crossings[::2], crossings[1::2], strict=False):
+            if right - left > 0.05:
+                segments.append((Point(left, y).rotated(degrees), Point(right, y).rotated(degrees)))
+        y += spacing
+    return segments

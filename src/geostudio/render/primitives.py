@@ -51,6 +51,7 @@ class Path:
     fill: str | None = None
     dash: tuple[float, ...] = ()
     round_cap: bool = False
+    width_factor: float = 1.0  # relative to the style's line width
 
     def bounds(self, line_width: float) -> Bounds:
         """Area covered, including the stroke."""
@@ -76,6 +77,18 @@ class Arc:
         angles = [self.start, self.start + self.sweep]
         angles += [a for a in (0, 90, 180, 270, 360, 450, 540, 630) if angles[0] < a < angles[1]]
         return Bounds.around([self.point_at(a) for a in angles], line_width / 2)
+
+
+@dataclass(frozen=True)
+class Ring:
+    """A full circle outline."""
+
+    centre: Point
+    radius: float
+
+    def bounds(self, line_width: float) -> Bounds:
+        """Area covered, including the stroke."""
+        return Bounds.around([self.centre], self.radius + line_width / 2)
 
 
 @dataclass(frozen=True)
@@ -118,4 +131,4 @@ class Text:
         return Bounds.around(self.corners())
 
 
-Primitive = Path | Arc | Dot | Text
+Primitive = Path | Arc | Ring | Dot | Text

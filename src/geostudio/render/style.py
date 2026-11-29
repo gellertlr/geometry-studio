@@ -21,6 +21,7 @@ class Style:
     arrow_size: float = 2.2
     dash: tuple[float, float] = (2.0, 1.2)
     dot_radius: float = 0.6
+    hatch_spacing: float = 1.8
     label_gap: float = 1.2
     fill: str = "#d9d9d9"
 

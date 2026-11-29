@@ -1,11 +1,13 @@
 import copy
 
+from samples import polygon
+
 from geostudio.model.annotations import Note
 from geostudio.model.commands import AddShape, RemoveShape, ReplaceShape, SetPage, UndoStack
 from geostudio.model.document import Diagram
+from geostudio.model.editing import translate
 from geostudio.model.factory import new_triangle
 from geostudio.model.geometry import Point
-from geostudio.model.transforms import translate
 
 
 def test_every_command_undoes_and_redoes() -> None:
@@ -57,7 +59,7 @@ def test_history_is_not_changed_by_later_mutation() -> None:
     diagram = Diagram()
     stack = UndoStack(diagram)
     stack.push(AddShape(new_triangle("a")))
-    diagram.shape("a").vertices[0].label = "Z"
+    polygon(diagram, "a").vertices[0].label = "Z"
     stack.undo()
     stack.redo()
-    assert diagram.shape("a").vertices[0].label == "A"
+    assert polygon(diagram, "a").vertices[0].label == "A"

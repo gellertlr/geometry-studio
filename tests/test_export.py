@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QImage
-from samples import SAMPLES, isosceles_find_x, right_with_altitude
+from samples import SAMPLES, isosceles_find_x, polygon, right_with_altitude
 
 from geostudio.app import create_application
 from geostudio.io.export import (
@@ -94,9 +94,9 @@ def test_resizing_does_not_change_the_numbers_on_the_diagram() -> None:
         return [len(i.shape.glyphs) for i in items if isinstance(i, Text)]
 
     diagram = right_with_altitude()
-    before = diagram.shapes[0].points
+    before = polygon(diagram).points
     rendering_for(diagram, ExportOptions(width=150))
-    assert diagram.shapes[0].points == before
+    assert polygon(diagram).points == before
     assert glyphs(150) == glyphs(None)
     paths = [
         re.findall(r' d="(M[\d ].*?)"', rendering_for(diagram, ExportOptions(width=w)).svg)

@@ -2,16 +2,17 @@
 
 import copy
 from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
 from geostudio.model.annotations import Note
 from geostudio.model.commands import AddShape, RemoveShape, ReplaceShape, SetPage, UndoStack
 from geostudio.model.document import Diagram
+from geostudio.model.editing import translate
 from geostudio.model.factory import new_triangle, next_letters
 from geostudio.model.geometry import Point
-from geostudio.model.shapes import Triangle, TriangleKind
-from geostudio.model.transforms import translate
+from geostudio.model.shapes import Shape, TriangleKind
 from geostudio.render.layout import bounds_of, layout
 from geostudio.render.style import EXAM
 
@@ -32,7 +33,7 @@ class Editor(QObject):
         self._selected: str | None = None
 
     @property
-    def selected(self) -> Triangle | None:
+    def selected(self) -> Shape | None:
         """The selected shape, if any."""
         if self._selected is None:
             return None
@@ -46,7 +47,7 @@ class Editor(QObject):
 
     def edit(
         self,
-        change: Callable[[Triangle], None],
+        change: Callable[[Any], None],
         shape_id: str | None = None,
         merge_key: str = "",
     ) -> bool:
@@ -69,19 +70,27 @@ class Editor(QObject):
             self.history.push(ReplaceShape(before, after, merge_key))
         return True
 
-    def add_triangle(self, kind: TriangleKind) -> Triangle:
-        """Add a new triangle to the right of what is already drawn, and select it."""
-        labels = next_letters(self.diagram.used_labels(), 3)
-        triangle = new_triangle(self.diagram.new_id(), kind, labels)
+    def add_shape(self, make: Callable[[str, set[str]], Shape]) -> Shape:
+        """Add a shape to the right of what is already drawn, and select it.
+
+        `make` receives a free id and the point letters already in use.
+        """
+        shape = make(self.diagram.new_id(), self.diagram.used_labels())
         if self.diagram.shapes:
-            existing = bounds_of(layout(self.diagram, self.style), self.style.line_width)
-            left = min(p.x for p in triangle.points)
-            bottom = min(p.y for p in triangle.points)
-            lowest = min(p.y for shape in self.diagram.shapes for p in shape.points)
-            translate(triangle, Point(existing.right + 12 - left, lowest - bottom))
-        self.history.push(AddShape(triangle))
-        self.select(triangle.id)
-        return self.diagram.shape(triangle.id)
+            width = self.style.line_width
+            existing = bounds_of(layout(self.diagram, self.style), width)
+            own = bounds_of(layout(Diagram([shape]), self.style), width)
+            # Line the new shape up with the bottom of what is there.
+            translate(shape, Point(existing.right + 8 - own.left, existing.bottom - own.bottom))
+        self.history.push(AddShape(shape))
+        self.select(shape.id)
+        return self.diagram.shape(shape.id)
+
+    def add_triangle(self, kind: TriangleKind) -> Shape:
+        """Add a new triangle."""
+        return self.add_shape(
+            lambda shape_id, used: new_triangle(shape_id, kind, next_letters(used, 3))
+        )
 
     def delete_selected(self) -> None:
         """Remove the selected shape."""

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from geostudio.model.document import Diagram
 from geostudio.model.geometry import Point
 from geostudio.render.layout import bounds_of, layout
-from geostudio.render.primitives import Arc, Bounds, Dot, Path, Primitive, Text
+from geostudio.render.primitives import Arc, Bounds, Dot, Path, Primitive, Ring, Text
 from geostudio.render.style import EXAM, Style
 
 DEFAULT_MARGIN = 3.0
@@ -68,10 +68,10 @@ def render_svg(diagram: Diagram, style: Style = EXAM, margin: float = DEFAULT_MA
     return render(diagram, style, margin).svg
 
 
-def _stroke(style: Style, dash: tuple[float, ...], round_cap: bool) -> str:
+def _stroke(style: Style, dash: tuple[float, ...], round_cap: bool, factor: float = 1.0) -> str:
     cap = "round" if round_cap else "butt"
     text = (
-        f'stroke="{style.colour}" stroke-width="{_number(style.line_width)}" '
+        f'stroke="{style.colour}" stroke-width="{_number(style.line_width * factor)}" '
         f'stroke-linecap="{cap}" stroke-linejoin="round"'
     )
     if dash:
@@ -83,7 +83,9 @@ def _element(item: Primitive, style: Style, xy: Callable[[Point], str], area: Bo
     if isinstance(item, Path):
         data = "M " + " L ".join(xy(p) for p in item.points) + (" Z" if item.closed else "")
         fill = item.fill or "none"
-        stroke = _stroke(style, item.dash, item.round_cap) if item.stroke else 'stroke="none"'
+        stroke = 'stroke="none"'
+        if item.stroke:
+            stroke = _stroke(style, item.dash, item.round_cap, item.width_factor)
         return f'<path d="{data}" fill="{fill}" {stroke}/>'
     if isinstance(item, Arc):
         radius = _number(item.radius)
@@ -93,6 +95,10 @@ def _element(item: Primitive, style: Style, xy: Callable[[Point], str], area: Bo
         # Anticlockwise in the model is sweep-flag 0 once the y-axis is flipped.
         data = f"M {xy(first)} A {radius} {radius} 0 {large} 0 {xy(last)}"
         return f'<path d="{data}" fill="none" {_stroke(style, item.dash, True)}/>'
+    if isinstance(item, Ring):
+        x, y = xy(item.centre).split()
+        radius = _number(item.radius)
+        return f'<circle cx="{x}" cy="{y}" r="{radius}" fill="none" {_stroke(style, (), True)}/>'
     if isinstance(item, Dot):
         x, y = xy(item.centre).split()
         return f'<circle cx="{x}" cy="{y}" r="{_number(item.radius)}" fill="{style.colour}"/>'

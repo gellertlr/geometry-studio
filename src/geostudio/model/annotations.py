@@ -14,6 +14,14 @@ class AngleStyle(StrEnum):
     RIGHT = "right"
 
 
+class Shading(StrEnum):
+    """How a region is filled."""
+
+    NONE = "none"
+    GREY = "grey"
+    HATCH = "hatch"
+
+
 class LineStyle(StrEnum):
     """Stroke pattern of a line."""
 
@@ -58,6 +66,9 @@ class SideMark:
     reverse_arrows: bool = False
     line_style: LineStyle = LineStyle.SOLID
     offset: Point = field(default_factory=lambda: Point(0.0, 0.0))
+    # A marked point halfway along the side.
+    midpoint_dot: bool = False
+    midpoint_label: str = ""
 
 
 class ConstructionKind(StrEnum):

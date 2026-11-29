@@ -8,6 +8,7 @@ import copy
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from PySide6.QtCore import QByteArray, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -24,20 +25,26 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QMenu, QWidget
 
-from geostudio.model import constraints
-from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, SideMark, VertexMark
+from geostudio.model.annotations import AngleStyle, LineStyle, Shading
 from geostudio.model.commands import ReplaceShape
 from geostudio.model.document import Diagram
+from geostudio.model.editing import handles, move_handle, rotate, translate
+from geostudio.model.factory import new_element
 from geostudio.model.geometry import (
     Point,
-    centroid,
     distance,
     distance_to_segment,
     heading,
     point_in_polygon,
 )
-from geostudio.model.shapes import Triangle
-from geostudio.model.transforms import rotate, translate
+from geostudio.model.shapes import (
+    Circle,
+    ElementKind,
+    Polygon,
+    Quadrilateral,
+    RegularPolygon,
+    Shape,
+)
 from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
@@ -46,11 +53,43 @@ HANDLE_RADIUS = 5.0  # pixels
 PICK_RADIUS = 8.0  # pixels
 ROTATE_STEM = 12.0  # pixels, on top of the room a label needs
 ACCENT = QColor("#1565c0")
+SHADING_NAMES = {
+    Shading.NONE: "No shading",
+    Shading.GREY: "Grey shading",
+    Shading.HATCH: "Hatching",
+}
+
+
+def label_mark(shape: Shape, part: str, index: int) -> Any:
+    """The mark whose `offset` positions a label, from the parts of the label's key."""
+    if isinstance(shape, Circle):
+        if part == "centre":
+            return shape.centre_mark
+        number = int(part.lstrip("abcdefghijklmnopqrstuvwxyz"))
+        element = shape.elements[number]
+        if part.startswith("point"):
+            return element.points[index]
+        if part.startswith("element"):
+            return element.mark
+        return element.angles[index]
+    if part == "vertex":
+        return shape.vertices[index]
+    if part == "angle":
+        return shape.angles[index]
+    if part == "side":
+        return shape.sides[index]
+    if part == "central":
+        assert isinstance(shape, RegularPolygon)
+        return shape.central_angle
+    return shape.exterior_angles[index].mark
 
 
 @dataclass(frozen=True)
 class Target:
-    """What is under the pointer: a rotate handle, vertex, label, angle, side or body."""
+    """What is under the pointer.
+
+    `part` is "rotate", "vertex" (any drag handle), "label", "angle", "side" or "body".
+    """
 
     part: str
     shape_id: str
@@ -71,8 +110,8 @@ class Canvas(QWidget):
         self._svg = QSvgRenderer()
         self._drag: Target | None = None
         self._drag_start = Point(0, 0)
-        self._original: Triangle | None = None
-        self._preview: Triangle | None = None
+        self._original: Shape | None = None
+        self._preview: Shape | None = None
         self._pan_from: QPointF | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
@@ -153,20 +192,23 @@ class Canvas(QWidget):
             sy = self.to_screen(Point(0, y)).y()
             painter.drawLine(QPointF(0, sy), QPointF(self.width(), sy))
 
-    def _selected_shape(self) -> Triangle | None:
+    def _selected_shape(self) -> Shape | None:
         shape = self.editor.selected
         if shape is not None and self._preview is not None and self._preview.id == shape.id:
             return self._preview
         return shape
 
-    def rotate_handle(self, shape: Triangle) -> QPointF:
+    def rotate_handle(self, shape: Shape) -> QPointF:
         """Widget position of the rotate handle, above the shape."""
-        middle = self.to_screen(centroid(shape.points))
-        top = min(self.to_screen(p).y() for p in shape.points)
+        middle = self.to_screen(shape.centre())
+        if isinstance(shape, Circle):
+            top = middle.y() - shape.radius * self.scale
+        else:
+            top = min(self.to_screen(p).y() for p in shape.points)
         return QPointF(middle.x(), top - self._stem())
 
     def _stem(self) -> float:
-        """Length of the rotate handle's stem in pixels, long enough to clear a vertex label."""
+        """Length of the rotate handle's stem in pixels, long enough to clear a point label."""
         style = self.editor.style
         return ROTATE_STEM + (style.font_size + 2 * style.label_gap) * self.scale
 
@@ -180,7 +222,7 @@ class Canvas(QWidget):
         painter.setPen(QPen(ACCENT, 1.5))
         painter.setBrush(QColor("white"))
         painter.drawEllipse(handle, HANDLE_RADIUS, HANDLE_RADIUS)
-        for point in shape.points:
+        for point in handles(shape):
             at = self.to_screen(point)
             painter.drawRect(
                 QRectF(
@@ -206,8 +248,9 @@ class Canvas(QWidget):
         # The selected shape wins where shapes overlap.
         shapes = sorted(self.editor.diagram.shapes, key=lambda s: s is not shape)
         for s in shapes:
-            for i, vertex in enumerate(s.points):
-                if distance(point, vertex) <= tolerance:
+            # Later handles win, so a circle's point beats its resize handle.
+            for i, handle_point in reversed(list(enumerate(handles(s)))):
+                if distance(point, handle_point) <= tolerance:
                     return Target("vertex", s.id, i)
         assert self._rendering is not None
         for item in self._rendering.items:
@@ -219,13 +262,17 @@ class Canvas(QWidget):
                         part, index = rest.split("/")
                         return Target("label", owner, int(index), part)
         for s in shapes:
-            for i in range(3):
-                if distance_to_segment(point, s.points[i], s.points[(i + 1) % 3]) <= tolerance:
-                    return Target("side", s.id, i)
+            if isinstance(s, Polygon):
+                for i in range(s.count):
+                    if distance_to_segment(point, *s.side_ends(i)) <= tolerance:
+                        return Target("side", s.id, i)
         reach = self.editor.style.arc_radius + 3
         for s in shapes:
-            if point_in_polygon(point, s.points):
-                nearest = min(range(3), key=lambda i: distance(point, s.points[i]))
+            if isinstance(s, Circle):
+                if distance(point, s.middle) <= s.radius + tolerance:
+                    return Target("body", s.id)
+            elif point_in_polygon(point, s.points):
+                nearest = min(range(s.count), key=lambda i: distance(point, s.points[i]))
                 if distance(point, s.points[nearest]) <= reach:
                     return Target("angle", s.id, nearest)
                 return Target("body", s.id)
@@ -263,26 +310,17 @@ class Canvas(QWidget):
         self._preview = self._dragged(self._drag, self._original, self.to_model(position))
         self.refresh()
 
-    def _dragged(self, target: Target, original: Triangle, to: Point) -> Triangle:
+    def _dragged(self, target: Target, original: Shape, to: Point) -> Shape:
         shape = copy.deepcopy(original)
         delta = to - self._drag_start
         if target.part == "vertex":
-            grabbed = original.points[target.index] + delta
-            shape.points = constraints.move_vertex(original, target.index, grabbed)
+            move_handle(shape, target.index, handles(original)[target.index] + delta)
         elif target.part == "rotate":
-            middle = centroid(original.points)
+            middle = original.centre()
             turn = heading(to - middle) - heading(self._drag_start - middle)
             rotate(shape, round(turn))
         elif target.part == "label":
-            mark: VertexMark | AngleMark | SideMark
-            if target.key == "vertex":
-                mark = shape.vertices[target.index]
-            elif target.key == "angle":
-                mark = shape.angles[target.index]
-            elif target.key == "side":
-                mark = shape.sides[target.index]
-            else:
-                mark = shape.exterior_angles[target.index].mark
+            mark = label_mark(shape, target.key, target.index)
             mark.offset = mark.offset + delta
         else:
             translate(shape, delta)
@@ -341,23 +379,44 @@ class Canvas(QWidget):
         """Right-click menu for the marks on whatever was clicked."""
         menu = QMenu(self)
         shape = self.editor.diagram.shape(target.shape_id)
+        if isinstance(shape, Circle):
+            self._circle_menu(menu, shape)
+        else:
+            self._polygon_menu(menu, shape, target)
+        if menu.actions():
+            menu.addSeparator()
+        menu.addAction("Delete").triggered.connect(self.editor.delete_selected)
+        return menu
+
+    def _entry(
+        self,
+        menu: QMenu,
+        shape_id: str,
+        title: str,
+        change: Callable[[Any], None],
+        checked: bool | None = None,
+    ) -> None:
+        item = menu.addAction(title)
+        if checked is not None:
+            item.setCheckable(True)
+            item.setChecked(checked)
+        item.triggered.connect(lambda _=False: self.editor.edit(change, shape_id))
+
+    def _polygon_menu(self, menu: QMenu, shape: Polygon, target: Target) -> None:
         i = target.index
-
-        def action(
-            title: str, change: Callable[[Triangle], None], checked: bool | None = None
-        ) -> None:
-            item = menu.addAction(title)
-            if checked is not None:
-                item.setCheckable(True)
-                item.setChecked(checked)
-            item.triggered.connect(lambda: self.editor.edit(change, shape.id))
-
         part = target.key if target.part == "label" else target.part
-        if part in ("vertex", "angle"):
+
+        def action(title: str, change: Callable[[Any], None], checked: bool | None = None) -> None:
+            self._entry(menu, shape.id, title, change, checked)
+
+        def put(path: str, name: str, value: object) -> Callable[[Any], None]:
+            return lambda s: setattr(getattr(s, path)[i] if path else s, name, value)
+
+        if part in ("vertex", "angle") and i < shape.count:
             angle = shape.angles[i]
 
-            def set_angle_mark(style: AngleStyle, arcs: int = 1) -> Callable[[Triangle], None]:
-                def change(s: Triangle) -> None:
+            def set_angle_mark(style: AngleStyle, arcs: int = 1) -> Callable[[Any], None]:
+                def change(s: Polygon) -> None:
                     s.angles[i].style, s.angles[i].arcs = style, arcs
 
                 return change
@@ -372,35 +431,71 @@ class Canvas(QWidget):
                 current = angle.style == style and (style != AngleStyle.ARC or angle.arcs == arcs)
                 action(title, set_angle_mark(style, arcs), current)
             menu.addSeparator()
-
-            def toggle_value(s: Triangle) -> None:
-                s.angles[i].show_value = not s.angles[i].show_value
-
-            def toggle_dot(s: Triangle) -> None:
-                s.vertices[i].dot = not s.vertices[i].dot
-
-            action("Show angle size", toggle_value, angle.show_value)
-            action("Dot at vertex", toggle_dot, shape.vertices[i].dot)
-        elif part == "side":
+            action(
+                "Show angle size",
+                put("angles", "show_value", not angle.show_value),
+                angle.show_value,
+            )
+            dot = shape.vertices[i].dot
+            action("Dot at vertex", put("vertices", "dot", not dot), dot)
+        elif part == "side" and i < shape.count:
             side = shape.sides[i]
-
-            def set_side(name: str, value: object) -> Callable[[Triangle], None]:
-                return lambda s: setattr(s.sides[i], name, value)
-
             for count, title in enumerate(("No ticks", "1 tick", "2 ticks", "3 ticks")):
-                action(title, set_side("ticks", count), side.ticks == count)
+                action(title, put("sides", "ticks", count), side.ticks == count)
             menu.addSeparator()
             for count, title in enumerate(("No arrows", "Arrows >", "Arrows >>", "Arrows >>>")):
-                action(title, set_side("arrows", count), side.arrows == count)
+                action(title, put("sides", "arrows", count), side.arrows == count)
             menu.addSeparator()
             for line_style in LineStyle:
                 action(
                     f"{line_style.value.title()} line",
-                    set_side("line_style", line_style),
+                    put("sides", "line_style", line_style),
                     side.line_style == line_style,
                 )
             menu.addSeparator()
-            action("Show length", set_side("show_value", not side.show_value), side.show_value)
+            action(
+                "Show length",
+                put("sides", "show_value", not side.show_value),
+                side.show_value,
+            )
+            action(
+                "Dot at midpoint",
+                put("sides", "midpoint_dot", not side.midpoint_dot),
+                side.midpoint_dot,
+            )
         else:
-            menu.addAction("Delete").triggered.connect(self.editor.delete_selected)
-        return menu
+            for shading in Shading:
+                action(
+                    SHADING_NAMES[shading],
+                    put("", "shading", shading),
+                    shape.shading == shading,
+                )
+            if isinstance(shape, Quadrilateral):
+                menu.addSeparator()
+                shown = not all(shape.diagonals)
+                action("Diagonals", put("", "diagonals", [shown, shown]), not shown)
+            if isinstance(shape, RegularPolygon):
+                menu.addSeparator()
+                action(
+                    "Centre point",
+                    put("", "show_centre", not shape.show_centre),
+                    shape.show_centre,
+                )
+                action("Radii", put("", "show_radii", not shape.show_radii), shape.show_radii)
+
+    def _circle_menu(self, menu: QMenu, shape: Circle) -> None:
+        add = menu.addMenu("Add")
+        used = self.editor.diagram.used_labels()
+        for kind in ElementKind:
+
+            def change(circle: Circle, kind: ElementKind = kind) -> None:
+                circle.elements.append(new_element(kind, used))
+
+            self._entry(add, shape.id, kind.value.replace("_", " ").capitalize(), change)
+        self._entry(
+            menu,
+            shape.id,
+            "Show centre",
+            lambda c: setattr(c, "show_centre", not c.show_centre),
+            shape.show_centre,
+        )

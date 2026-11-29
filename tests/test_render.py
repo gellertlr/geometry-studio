@@ -8,12 +8,12 @@ import re
 from pathlib import Path
 
 import pytest
-from samples import SAMPLES, isosceles_find_x
+from samples import SAMPLES, isosceles_find_x, polygon
 
 from geostudio.model.document import Diagram, from_dict, to_dict
+from geostudio.model.editing import flip, rotate, translate
 from geostudio.model.factory import new_triangle
 from geostudio.model.geometry import Point
-from geostudio.model.transforms import flip, rotate, translate
 from geostudio.render.primitives import Text
 from geostudio.render.svg import render, render_svg
 from geostudio.render.text import italic_runs
@@ -101,7 +101,7 @@ def test_manual_offset_moves_a_label() -> None:
         )
 
     before = centre()
-    diagram.shapes[0].vertices[0].offset = Point(4, 1)
+    polygon(diagram).vertices[0].offset = Point(4, 1)
     assert centre() == before + Point(4, 1)
 
 
@@ -131,4 +131,4 @@ def test_cramped_angle_label_gets_a_leader_instead_of_drifting_away() -> None:
     label = next(
         i for i in render(diagram).items if isinstance(i, Text) and i.key == "shape1/angle/1"
     )
-    assert (label.centre - diagram.shapes[0].points[1]).length < 25
+    assert (label.centre - polygon(diagram).points[1]).length < 25

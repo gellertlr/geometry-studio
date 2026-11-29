@@ -1,20 +1,33 @@
 """Drive the editor the way a user would, with a headless Qt."""
 
+import copy
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLineEdit, QSpinBox
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+)
+from samples import SAMPLES
 
 from geostudio.app import create_application
 from geostudio.io.export import ExportOptions, Format
 from geostudio.model.annotations import ConstructionKind
+from geostudio.model.editing import rotate
 from geostudio.model.geometry import Point, distance
-from geostudio.model.shapes import Triangle, TriangleKind
+from geostudio.model.shapes import ElementKind, TriangleKind
 from geostudio.render.primitives import Text
-from geostudio.ui.canvas import Target
+from geostudio.render.svg import render
+from geostudio.ui.canvas import Target, label_mark
 from geostudio.ui.export_dialog import ExportDialog
 from geostudio.ui.main_window import MainWindow
 
@@ -35,7 +48,11 @@ def settle() -> None:
     QApplication.processEvents()
 
 
-def shape(window: MainWindow) -> Triangle:
+def shapes(window: MainWindow) -> list[Any]:
+    return list(window.editor.diagram.shapes)
+
+
+def shape(window: MainWindow) -> Any:
     selected = window.editor.selected
     assert selected is not None
     return selected
@@ -77,7 +94,7 @@ def type_into(window: MainWindow, name: str, text: str) -> None:
     settle()
 
 
-def add(window: MainWindow, kind: TriangleKind) -> Triangle:
+def add(window: MainWindow, kind: TriangleKind) -> Any:
     window.editor.add_triangle(kind)
     window.canvas.fit()
     settle()
@@ -85,9 +102,9 @@ def add(window: MainWindow, kind: TriangleKind) -> Triangle:
 
 
 def test_gallery_adds_distinctly_labelled_shapes(window: MainWindow) -> None:
-    for row in (1, 2):
-        window.gallery.itemClicked.emit(window.gallery.item(row))
-    first, second = window.editor.diagram.shapes
+    for key in ("Triangles/Scalene", "Triangles/Isosceles"):
+        window.gallery.itemClicked.emit(window.gallery.entry(key))
+    first, second = shapes(window)
     assert [m.label for m in second.vertices] == ["D", "E", "F"]
     assert min(p.x for p in second.points) > max(p.x for p in first.points)
 
@@ -221,11 +238,12 @@ def test_context_menus(window: MainWindow, part: str) -> None:
     menu = window.canvas.context_menu(Target(part, "shape1", 1))
     # Choose the second entry: a real change for each kind of menu.
     actions = [a for a in menu.actions() if not a.isSeparator()]
-    actions[min(1, len(actions) - 1)].trigger()
+    chosen = actions[-1] if part == "body" else actions[1]
+    chosen.trigger()
     if part in ("vertex", "angle"):
-        assert window.editor.diagram.shapes[0].angles[1].style == "arc"
+        assert shapes(window)[0].angles[1].style == "arc"
     elif part == "side":
-        assert window.editor.diagram.shapes[0].sides[1].ticks == 1
+        assert shapes(window)[0].sides[1].ticks == 1
     else:
         assert window.editor.diagram.shapes == []
 
@@ -243,7 +261,7 @@ def test_late_commit_changes_the_shape_the_field_belonged_to(window: MainWindow)
     field.setModified(True)
     window.editor.add_triangle(TriangleKind.SCALENE)  # selection moves before the commit
     field.editingFinished.emit()
-    first, second = window.editor.diagram.shapes
+    first, second = shapes(window)
     assert first.vertices[0].label == "P"
     assert second.vertices[0].label == "D"
 
@@ -268,3 +286,105 @@ def test_export_dialog_returns_the_chosen_options(window: MainWindow) -> None:
     dialog.selection_only.setChecked(True)
     chosen = dialog.options()
     assert (chosen.format, chosen.width, chosen.shape_id) == (Format.PDF, 90, "shape1")
+
+
+def add_from_gallery(window: MainWindow, key: str) -> Any:
+    window.gallery.itemClicked.emit(window.gallery.entry(key))
+    window.canvas.fit()
+    settle()
+    return shape(window)
+
+
+def test_every_gallery_entry_adds_a_shape_with_a_working_panel(window: MainWindow) -> None:
+    keys = [
+        window.gallery.item(row).data(Qt.ItemDataRole.UserRole)
+        for row in range(window.gallery.count())
+    ]
+    for key in filter(None, keys):
+        added = add_from_gallery(window, key)
+        assert find(window, QLabel, "title").text()
+        # Every tab builds, and rotating and undoing leaves the shape as it was.
+        before = copy.deepcopy(added)
+        window.editor.edit(lambda s: rotate(s, 15))
+        settle()
+        if shape(window) != before:  # a plain circle looks the same turned
+            window.undo_action.trigger()
+            settle()
+        assert shape(window) == before, key
+        window.editor.delete_selected()
+
+
+def test_rectangle_through_the_panel(window: MainWindow) -> None:
+    add_from_gallery(window, "Quadrilaterals/Rectangle")
+    for i, name in enumerate("PQRS"):
+        type_into(window, f"vertex{i}", name)
+    type_into(window, "side1", "8 cm")
+    type_into(window, "side2", "5 cm")
+    find(window, QCheckBox, "diagonal0").setChecked(True)
+    settle()
+    find(window, QCheckBox, "diagonal1").setChecked(True)
+    settle()
+    type_into(window, "length0", "5")
+    type_into(window, "length1", "8")
+    rectangle = shape(window)
+    assert rectangle.side_lengths() == pytest.approx([50, 80, 50, 80])
+    assert rectangle.diagonals == [True, True]
+    assert [m.label for m in rectangle.vertices] == list("PQRS")
+
+
+def test_circle_through_the_panel_and_canvas(window: MainWindow) -> None:
+    add_from_gallery(window, "Circles/Tangent")
+    find(window, QComboBox, "add_feature").activated.emit(
+        list(ElementKind).index(ElementKind.RADIUS) + 1
+    )
+    settle()
+    type_into(window, "e1_label", "5 cm")
+    type_into(window, "radius", "3,5")
+    type_into(window, "e1_at0", "160")
+    circle = shape(window)
+    assert circle.radius == pytest.approx(35)
+    assert circle.elements[1].at == [160]
+    assert circle.elements[1].mark.label == "5 cm"
+    window.canvas.fit()
+    # Drag the tangent's point of contact round to the right-hand side.
+    start = window.canvas.to_screen(circle.point_at(circle.elements[0].at[0]))
+    end = window.canvas.to_screen(circle.middle + Point(circle.radius * 0.7, -circle.radius * 0.7))
+    drag(window, start, end)
+    assert shape(window).elements[0].at[0] == pytest.approx(315, abs=1)
+    find(window, QPushButton, "e1_remove").click()
+    settle()
+    assert len(shape(window).elements) == 1
+
+
+def test_regular_polygon_side_count(window: MainWindow) -> None:
+    add_from_gallery(window, "Polygons/Pentagon")
+    find(window, QSpinBox, "side_count").setValue(8)
+    settle()
+    octagon = shape(window)
+    assert octagon.count == 8
+    assert len({m.label for m in octagon.vertices}) == 8
+    assert len(octagon.sides) == 8
+
+
+@pytest.mark.parametrize("key", ["Quadrilaterals/Kite", "Polygons/Hexagon", "Circles/Sector"])
+def test_other_shapes_have_context_menus_that_work(window: MainWindow, key: str) -> None:
+    added = add_from_gallery(window, key)
+    menu = window.canvas.context_menu(Target("body", added.id))
+    before = copy.deepcopy(shape(window))
+    for action in menu.actions():
+        if action.isCheckable() and not action.isChecked():
+            action.trigger()
+            break
+    else:
+        next(a for a in menu.actions() if a.text() == "Show centre").trigger()
+    assert shape(window) != before
+
+
+def test_every_draggable_label_belongs_to_a_mark() -> None:
+    for name, make in SAMPLES.items():
+        diagram = make()
+        for text in render(diagram).items:
+            if isinstance(text, Text) and text.key and not text.key.startswith("note/"):
+                owner, part, index = text.key.split("/")
+                mark = label_mark(diagram.shape(owner), part, int(index))
+                assert hasattr(mark, "offset"), (name, text.key)

@@ -6,7 +6,7 @@ from typing import Protocol
 
 from geostudio.model.annotations import Note
 from geostudio.model.document import Diagram
-from geostudio.model.shapes import Triangle
+from geostudio.model.shapes import Shape
 
 
 class Command(Protocol):
@@ -22,7 +22,7 @@ class Command(Protocol):
 class AddShape:
     """Put a new shape on the canvas."""
 
-    def __init__(self, shape: Triangle) -> None:
+    def __init__(self, shape: Shape) -> None:
         self.shape = copy.deepcopy(shape)
 
     def apply(self, diagram: Diagram) -> None:
@@ -53,7 +53,7 @@ class ReplaceShape:
     Consecutive commands with the same non-empty `merge_key` undo as one step.
     """
 
-    def __init__(self, before: Triangle, after: Triangle, merge_key: str = "") -> None:
+    def __init__(self, before: Shape, after: Shape, merge_key: str = "") -> None:
         self.before = copy.deepcopy(before)
         self.after = copy.deepcopy(after)
         self.merge_key = merge_key
@@ -65,7 +65,7 @@ class ReplaceShape:
         self._put(diagram, self.before)
 
     @staticmethod
-    def _put(diagram: Diagram, shape: Triangle) -> None:
+    def _put(diagram: Diagram, shape: Shape) -> None:
         index = diagram.shapes.index(diagram.shape(shape.id))
         diagram.shapes[index] = copy.deepcopy(shape)
 

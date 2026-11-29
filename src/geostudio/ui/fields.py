@@ -1,0 +1,169 @@
+"""Form widgets that write straight back into the selected shape."""
+
+from collections.abc import Callable
+from functools import partial
+from typing import Any
+
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpinBox
+
+from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading
+from geostudio.model.formatting import format_number, parse_number
+from geostudio.model.shapes import Circle, Polygon
+from geostudio.ui.editor import Editor
+
+# Finds the object to change inside a (copied) shape.
+Locate = Callable[[Any], Any]
+
+SHADING_CHOICES = [("None", Shading.NONE), ("Grey", Shading.GREY), ("Hatched", Shading.HATCH)]
+LINE_CHOICES = [(style.value.title(), style) for style in LineStyle]
+
+
+def read_number(text: str) -> float:
+    """Parse typed text, with a message a teacher can understand."""
+    try:
+        return parse_number(text)
+    except ValueError:
+        raise ValueError(f"“{text}” is not a number.") from None
+
+
+def text_field(value: str, apply: Callable[[str], Any], name: str) -> QLineEdit:
+    """A line edit that calls `apply` when the user finishes changing it."""
+    field = QLineEdit(value)
+    field.setObjectName(name)
+
+    def commit() -> None:
+        if field.isModified():
+            field.setModified(False)
+            apply(field.text())
+
+    field.editingFinished.connect(commit)
+    return field
+
+
+def check_box(title: str, value: bool, apply: Callable[[bool], Any], name: str) -> QCheckBox:
+    """A check box that calls `apply` when toggled."""
+    box = QCheckBox(title)
+    box.setObjectName(name)
+    box.setChecked(value)
+    box.toggled.connect(apply)
+    return box
+
+
+def combo_box(
+    choices: list[tuple[str, Any]], value: Any, apply: Callable[[Any], Any], name: str
+) -> QComboBox:
+    """A drop-down of (title, value) pairs."""
+    combo = QComboBox()
+    combo.setObjectName(name)
+    for title, data in choices:
+        combo.addItem(title, data)
+    combo.setCurrentIndex([data for _, data in choices].index(value))
+    combo.activated.connect(lambda index: apply(choices[index][1]))
+    return combo
+
+
+def count_box(value: int, low: int, high: int, apply: Callable[[int], Any], name: str) -> QSpinBox:
+    """A whole-number spinner."""
+    spin = QSpinBox()
+    spin.setObjectName(name)
+    spin.setRange(low, high)
+    spin.setValue(value)
+    spin.valueChanged.connect(apply)
+    return spin
+
+
+class ShapeFields:
+    """Builds fields bound to one shape.
+
+    The shape is remembered by id: a field can commit after the selection has moved on, and
+    must still change the shape it was showing.
+    """
+
+    def __init__(self, editor: Editor, shape: Polygon | Circle) -> None:
+        self.editor = editor
+        self.shape_id = shape.id
+        self.separator = editor.diagram.decimal_separator
+
+    def edit(self, change: Callable[[Any], None]) -> None:
+        """Apply an undoable change to the shape."""
+        self.editor.edit(change, self.shape_id)
+
+    def put(self, locate: Locate, attribute: str) -> Callable[[Any], None]:
+        """A callback that stores a value in an attribute of `locate(shape)`."""
+
+        def apply(value: Any) -> None:
+            self.edit(lambda shape: setattr(locate(shape), attribute, value))
+
+        return apply
+
+    def text(self, locate: Locate, attribute: str, value: str, name: str) -> QLineEdit:
+        """Edit a string attribute."""
+        return text_field(value, self.put(locate, attribute), name)
+
+    def check(
+        self, title: str, locate: Locate, attribute: str, value: bool, name: str
+    ) -> QCheckBox:
+        """Edit a true/false attribute."""
+        return check_box(title, value, self.put(locate, attribute), name)
+
+    def choice(
+        self,
+        choices: list[tuple[str, Any]],
+        locate: Locate,
+        attribute: str,
+        value: Any,
+        name: str,
+    ) -> QComboBox:
+        """Edit an attribute that takes one of a few values."""
+        return combo_box(choices, value, self.put(locate, attribute), name)
+
+    def number(
+        self,
+        value: float,
+        apply: Callable[[Any, float], None],
+        name: str,
+        decimals: int = 2,
+    ) -> QLineEdit:
+        """A typed number. `apply(shape, number)` may raise ValueError to refuse it."""
+
+        def commit(text: str) -> None:
+            cleaned = text.rstrip("° ")
+            self.edit(lambda shape: apply(shape, read_number(cleaned)))
+
+        return text_field(format_number(value, decimals, self.separator), commit, name)
+
+    def angle_mark(self, form: QFormLayout, mark: AngleMark, locate: Locate, name: str) -> None:
+        """All the fields of an angle marking."""
+        styles = [
+            ("None", AngleStyle.NONE),
+            ("Arc", AngleStyle.ARC),
+            ("Right angle", AngleStyle.RIGHT),
+        ]
+        form.addRow("Mark", self.choice(styles, locate, "style", mark.style, f"{name}_style"))
+        form.addRow("Arcs", count_box(mark.arcs, 1, 3, self.put(locate, "arcs"), f"{name}_arcs"))
+        form.addRow("Label", self.text(locate, "label", mark.label, f"{name}_label"))
+
+        def set_radius(text: str) -> None:
+            def change(shape: Any) -> None:
+                locate(shape).radius = None if not text.strip() else max(1.0, read_number(text))
+
+            self.edit(change)
+
+        radius = "" if mark.radius is None else format_number(mark.radius, 1, self.separator)
+        form.addRow("Radius (mm)", text_field(radius, set_radius, f"{name}_radius"))
+        form.addRow(self.check("Show size", locate, "show_value", mark.show_value, f"{name}_value"))
+        form.addRow(self.check("Shade", locate, "fill", mark.fill, f"{name}_fill"))
+
+
+def item(path: str, index: int) -> Locate:
+    """Locator for `shape.<path>[index]`."""
+    return partial(_item, path, index)
+
+
+def _item(path: str, index: int, shape: Any) -> Any:
+    return getattr(shape, path)[index]
+
+
+def whole(shape: Any) -> Any:
+    """Locator for the shape itself."""
+    return shape

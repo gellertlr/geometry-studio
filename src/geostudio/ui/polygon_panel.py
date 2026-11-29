@@ -1,0 +1,438 @@
+"""Property tabs for triangles, quadrilaterals and regular polygons."""
+
+from functools import partial
+from typing import Any
+
+from PySide6.QtWidgets import QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QVBoxLayout
+
+from geostudio.model import constraints
+from geostudio.model.annotations import AngleStyle, Construction, ConstructionKind, ExteriorAngle
+from geostudio.model.editing import set_angle, set_side_length
+from geostudio.model.factory import change_quad_kind, regular_points
+from geostudio.model.geometry import distance
+from geostudio.model.shapes import (
+    MAX_REGULAR_SIDES,
+    MIN_REGULAR_SIDES,
+    POLYGON_NAMES,
+    Polygon,
+    QuadKind,
+    Quadrilateral,
+    RegularPolygon,
+    Triangle,
+    TriangleKind,
+)
+from geostudio.ui.fields import (
+    LINE_CHOICES,
+    SHADING_CHOICES,
+    ShapeFields,
+    check_box,
+    combo_box,
+    count_box,
+    item,
+    whole,
+)
+
+TRIANGLE_NAMES = {
+    TriangleKind.SCALENE: "Scalene",
+    TriangleKind.ISOSCELES: "Isosceles",
+    TriangleKind.EQUILATERAL: "Equilateral",
+    TriangleKind.RIGHT: "Right-angled",
+    TriangleKind.RIGHT_ISOSCELES: "Right-angled isosceles",
+    TriangleKind.ACUTE: "Acute",
+    TriangleKind.OBTUSE: "Obtuse",
+}
+QUAD_NAMES = {
+    QuadKind.SQUARE: "Square",
+    QuadKind.RECTANGLE: "Rectangle",
+    QuadKind.PARALLELOGRAM: "Parallelogram",
+    QuadKind.RHOMBUS: "Rhombus",
+    QuadKind.TRAPEZIUM: "Trapezium",
+    QuadKind.KITE: "Kite",
+    QuadKind.IRREGULAR: "Irregular quadrilateral",
+}
+CONSTRUCTION_NAMES = {
+    ConstructionKind.ALTITUDE: "Altitude",
+    ConstructionKind.MEDIAN: "Median",
+    ConstructionKind.ANGLE_BISECTOR: "Angle bisector",
+}
+
+
+def change_kind(shape: Triangle, kind: TriangleKind, special: int) -> None:
+    """Switch triangle type, reshaping it and its right-angle marker to match."""
+    shape.points = constraints.apply_kind(shape, kind, special)
+    shape.kind, shape.special_vertex = kind, special
+    has_right_angle = kind in (TriangleKind.RIGHT, TriangleKind.RIGHT_ISOSCELES)
+    for i, mark in enumerate(shape.angles):
+        if has_right_angle and i == special:
+            mark.style = AngleStyle.RIGHT
+        elif mark.style == AngleStyle.RIGHT and abs(shape.angle(i) - 90) > 0.05:
+            mark.style = AngleStyle.NONE
+
+
+def change_sides(shape: RegularPolygon, count: int) -> None:
+    """Change how many sides a regular polygon has, keeping its size and centre."""
+    centre = shape.centre()
+    radius = distance(centre, shape.points[0])
+    shape.points = regular_points(count, centre, radius)
+    used = {mark.label for mark in shape.vertices}
+    shape.pad_marks()
+    spare = iter(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used)
+    if any(used):
+        for mark in shape.vertices:
+            mark.label = mark.label or next(spare)
+    shape.exterior_angles = [e for e in shape.exterior_angles if e.vertex < count]
+
+
+def _set_length(index: int, shape: Polygon, centimetres: float) -> None:
+    set_side_length(shape, index, centimetres * 10)
+
+
+def _set_angle(index: int, shape: Polygon, degrees: float) -> None:
+    set_angle(shape, index, degrees)
+
+
+def _exterior_mark(position: int, shape: Polygon) -> Any:
+    return shape.exterior_angles[position].mark
+
+
+class PolygonFields(ShapeFields):
+    """The tabs shown for a polygon."""
+
+    def __init__(self, editor: Any, shape: Polygon) -> None:
+        super().__init__(editor, shape)
+        self.shape = shape
+        self.names = [mark.label or str(i + 1) for i, mark in enumerate(shape.vertices)]
+
+    def title(self) -> str:
+        """Heading, e.g. "Rectangle ABCD"."""
+        shape = self.shape
+        if isinstance(shape, Triangle):
+            kind = "Triangle"
+        elif isinstance(shape, Quadrilateral):
+            kind = QUAD_NAMES[shape.kind]
+        else:
+            kind = POLYGON_NAMES[shape.count]
+        return f"{kind} {''.join(self.names)}"
+
+    def tabs(self) -> list[tuple[str, Any]]:
+        """(title, builder) pairs."""
+        return [
+            ("Shape", self.shape_tab),
+            ("Vertices", self.vertex_tab),
+            ("Angles", self.angle_tab),
+            ("Sides", self.side_tab),
+            ("Extras", self.extras_tab),
+        ]
+
+    def _side_name(self, index: int) -> str:
+        return self.names[index] + self.names[(index + 1) % self.shape.count]
+
+    # Shape ---------------------------------------------------------------------------
+
+    def shape_tab(self, layout: QVBoxLayout) -> None:
+        """Type, exact values and shading."""
+        shape = self.shape
+        form = QFormLayout()
+        if isinstance(shape, Triangle):
+            self._triangle_type(form, shape)
+        elif isinstance(shape, Quadrilateral):
+            form.addRow(
+                "Type",
+                combo_box(
+                    [(title, k) for k, title in QUAD_NAMES.items()],
+                    shape.kind,
+                    lambda k: self.edit(lambda s: change_quad_kind(s, k)),
+                    "quad_kind",
+                ),
+            )
+        else:
+            form.addRow(
+                "Sides",
+                count_box(
+                    shape.count,
+                    MIN_REGULAR_SIDES,
+                    MAX_REGULAR_SIDES,
+                    lambda n: self.edit(lambda s: change_sides(s, n)),
+                    "side_count",
+                ),
+            )
+        form.addRow(
+            "Shading",
+            self.choice(SHADING_CHOICES, whole, "shading", shape.shading, "shading"),
+        )
+        layout.addLayout(form)
+
+        lengths = QGroupBox("Side lengths (cm)")
+        length_form = QFormLayout(lengths)
+        for i in range(shape.count):
+            length_form.addRow(
+                self._side_name(i),
+                self.number(
+                    shape.side_length(i) / 10,
+                    partial(_set_length, i),
+                    f"length{i}",
+                ),
+            )
+        layout.addWidget(lengths)
+
+        angles = QGroupBox("Angles (degrees)")
+        angle_form = QFormLayout(angles)
+        for i in range(shape.count):
+            field = self.number(
+                shape.angle(i),
+                partial(_set_angle, i),
+                f"degrees{i}",
+                decimals=1,
+            )
+            field.setReadOnly(isinstance(shape, RegularPolygon))
+            angle_form.addRow(f"∠{self.names[i]}", field)
+        layout.addWidget(angles)
+
+    def _triangle_type(self, form: QFormLayout, shape: Triangle) -> None:
+        form.addRow(
+            "Type",
+            combo_box(
+                [(title, k) for k, title in TRIANGLE_NAMES.items()],
+                shape.kind,
+                lambda k: self.edit(lambda s: change_kind(s, k, s.special_vertex)),
+                "kind",
+            ),
+        )
+        if shape.kind in (
+            TriangleKind.ISOSCELES,
+            TriangleKind.RIGHT,
+            TriangleKind.RIGHT_ISOSCELES,
+        ):
+            form.addRow(
+                "Apex" if shape.kind == TriangleKind.ISOSCELES else "Right angle at",
+                combo_box(
+                    [(name, i) for i, name in enumerate(self.names)],
+                    shape.special_vertex,
+                    lambda i: self.edit(lambda s: change_kind(s, s.kind, i)),
+                    "special",
+                ),
+            )
+
+    # Marks ---------------------------------------------------------------------------
+
+    def vertex_tab(self, layout: QVBoxLayout) -> None:
+        """Corner labels and dots."""
+        for i, mark in enumerate(self.shape.vertices):
+            box = QGroupBox(f"Vertex {self.names[i]}")
+            form = QFormLayout(box)
+            at = item("vertices", i)
+            form.addRow("Label", self.text(at, "label", mark.label, f"vertex{i}"))
+            form.addRow(self.check("Italic", at, "italic", mark.italic, f"italic{i}"))
+            form.addRow(self.check("Dot", at, "dot", mark.dot, f"dot{i}"))
+            layout.addWidget(box)
+
+    def angle_tab(self, layout: QVBoxLayout) -> None:
+        """Interior angle markings."""
+        for i, mark in enumerate(self.shape.angles):
+            box = QGroupBox(f"∠{self.names[i]}")
+            self.angle_mark(QFormLayout(box), mark, item("angles", i), f"angle{i}")
+            layout.addWidget(box)
+
+    def side_tab(self, layout: QVBoxLayout) -> None:
+        """Side labels, ticks, arrows, line style and midpoints."""
+        for i, mark in enumerate(self.shape.sides):
+            box = QGroupBox(f"Side {self._side_name(i)}")
+            form = QFormLayout(box)
+            at = item("sides", i)
+            form.addRow("Label", self.text(at, "label", mark.label, f"side{i}"))
+            form.addRow(
+                self.check("Show length", at, "show_value", mark.show_value, f"show_value{i}")
+            )
+            form.addRow(
+                self.check("Horizontal label", at, "horizontal", mark.horizontal, f"horizontal{i}")
+            )
+            form.addRow("Ticks", count_box(mark.ticks, 0, 3, self.put(at, "ticks"), f"ticks{i}"))
+            form.addRow(
+                "Arrows", count_box(mark.arrows, 0, 3, self.put(at, "arrows"), f"arrows{i}")
+            )
+            form.addRow(
+                self.check(
+                    "Reverse arrows", at, "reverse_arrows", mark.reverse_arrows, f"reverse{i}"
+                )
+            )
+            form.addRow(
+                "Line",
+                self.choice(LINE_CHOICES, at, "line_style", mark.line_style, f"line{i}"),
+            )
+            form.addRow(
+                self.check(
+                    "Dot at midpoint", at, "midpoint_dot", mark.midpoint_dot, f"midpoint_dot{i}"
+                )
+            )
+            form.addRow(
+                "Midpoint label",
+                self.text(at, "midpoint_label", mark.midpoint_label, f"midpoint{i}"),
+            )
+            layout.addWidget(box)
+
+    # Extras --------------------------------------------------------------------------
+
+    def extras_tab(self, layout: QVBoxLayout) -> None:
+        """What is particular to this kind of polygon, then exterior angles."""
+        if isinstance(self.shape, Triangle):
+            self._construction_box(layout, self.shape)
+        elif isinstance(self.shape, Quadrilateral):
+            self._diagonal_box(layout, self.shape)
+        elif isinstance(self.shape, RegularPolygon):
+            self._centre_box(layout, self.shape)
+        for i in range(self.shape.count):
+            self._exterior_box(layout, i)
+
+    def _diagonal_box(self, layout: QVBoxLayout, shape: Quadrilateral) -> None:
+        box = QGroupBox("Diagonals")
+        form = QFormLayout(box)
+        names = self.names
+        for number, title in enumerate((names[0] + names[2], names[1] + names[3])):
+            form.addRow(
+                check_box(
+                    f"Diagonal {title}",
+                    shape.diagonals[number],
+                    partial(self._set_diagonal, number),
+                    f"diagonal{number}",
+                )
+            )
+        form.addRow(
+            "Line",
+            self.choice(
+                LINE_CHOICES, whole, "diagonal_style", shape.diagonal_style, "diagonal_style"
+            ),
+        )
+        form.addRow(
+            self.check(
+                "Dot where they cross",
+                whole,
+                "intersection_dot",
+                shape.intersection_dot,
+                "intersection_dot",
+            )
+        )
+        form.addRow(
+            "Crossing label",
+            self.text(whole, "intersection_label", shape.intersection_label, "intersection"),
+        )
+        layout.addWidget(box)
+
+    def _set_diagonal(self, number: int, shown: bool) -> None:
+        self.edit(lambda s: s.diagonals.__setitem__(number, shown))
+
+    def _centre_box(self, layout: QVBoxLayout, shape: RegularPolygon) -> None:
+        box = QGroupBox("Centre")
+        form = QFormLayout(box)
+        form.addRow(
+            self.check("Centre point", whole, "show_centre", shape.show_centre, "show_centre")
+        )
+        form.addRow(
+            "Centre label",
+            self.text(whole, "centre_label", shape.centre_label, "centre_label"),
+        )
+        form.addRow(self.check("Radii", whole, "show_radii", shape.show_radii, "show_radii"))
+        layout.addWidget(box)
+        central = QGroupBox(f"Angle at the centre, between {self.names[0]} and {self.names[1]}")
+        self.angle_mark(
+            QFormLayout(central), shape.central_angle, lambda s: s.central_angle, "central"
+        )
+        layout.addWidget(central)
+
+    def _construction_box(self, layout: QVBoxLayout, shape: Triangle) -> None:
+        box = QGroupBox("Construction lines")
+        box_layout = QGridLayout(box)
+        wanted = [
+            (f"{title} from {self.names[i]}", kind, i)
+            for kind, title in CONSTRUCTION_NAMES.items()
+            for i in range(3)
+        ]
+        wanted += [
+            (
+                f"Perpendicular bisector of {self._side_name(i)}",
+                ConstructionKind.PERPENDICULAR_BISECTOR,
+                i,
+            )
+            for i in range(3)
+        ]
+        for row_number, (title, kind, i) in enumerate(wanted):
+            position = next(
+                (n for n, c in enumerate(shape.constructions) if c.kind == kind and c.index == i),
+                None,
+            )
+            row = QHBoxLayout()
+            row.addWidget(
+                check_box(
+                    title,
+                    position is not None,
+                    partial(self._toggle_construction, kind, i),
+                    f"{kind.value}{i}",
+                ),
+                1,
+            )
+            if position is not None:
+                field = self.text(
+                    item("constructions", position),
+                    "foot_label",
+                    shape.constructions[position].foot_label,
+                    f"{kind.value}{i}_foot",
+                )
+                field.setPlaceholderText("label")
+                field.setFixedWidth(48)
+                row.addWidget(field)
+            box_layout.addLayout(row, row_number, 0)
+        layout.addWidget(box)
+
+    def _exterior_box(self, layout: QVBoxLayout, vertex: int) -> None:
+        shape, names = self.shape, self.names
+        found = next((n for n, e in enumerate(shape.exterior_angles) if e.vertex == vertex), None)
+        box = QGroupBox(f"Exterior angle at {names[vertex]}")
+        form = QFormLayout(box)
+        form.addRow(
+            check_box(
+                "Show",
+                found is not None,
+                partial(self._toggle_exterior, vertex),
+                f"exterior{vertex}",
+            )
+        )
+        if found is not None:
+            exterior = shape.exterior_angles[found]
+            following = names[(vertex + 1) % shape.count]
+            form.addRow(
+                "Extend",
+                self.choice(
+                    [
+                        (f"Side {names[vertex - 1]}{names[vertex]}", True),
+                        (f"Side {following}{names[vertex]}", False),
+                    ],
+                    item("exterior_angles", found),
+                    "extend_previous",
+                    exterior.extend_previous,
+                    f"extend{vertex}",
+                ),
+            )
+            self.angle_mark(
+                form,
+                exterior.mark,
+                partial(_exterior_mark, found),
+                f"exterior{vertex}",
+            )
+        layout.addWidget(box)
+
+    def _toggle_construction(self, kind: ConstructionKind, index: int, on: bool) -> None:
+        def change(shape: Triangle) -> None:
+            shape.constructions = [
+                c for c in shape.constructions if not (c.kind == kind and c.index == index)
+            ]
+            if on:
+                shape.constructions.append(Construction(kind, index))
+
+        self.edit(change)
+
+    def _toggle_exterior(self, vertex: int, on: bool) -> None:
+        def change(shape: Polygon) -> None:
+            shape.exterior_angles = [e for e in shape.exterior_angles if e.vertex != vertex]
+            if on:
+                shape.exterior_angles.append(ExteriorAngle(vertex=vertex))
+
+        self.edit(change)

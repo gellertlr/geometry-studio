@@ -3,8 +3,9 @@
 A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
 Grade 7-9 maths question papers (South African CAPS).
 
-**Status:** early development. Milestones 1 to 4 of 9 are done: triangles can be drawn,
-edited and exported.
+**Status:** early development. Milestones 1 to 5 of 9 are done: triangles, quadrilaterals,
+regular polygons and circles can be drawn, edited and exported.
+Diagrams cannot be saved yet.
 The full specification is in [SPEC.md](SPEC.md).
 
 ## Install
@@ -40,6 +41,13 @@ Standalone builds arrive in milestone 9.
 - Triangles: scalene, isosceles, equilateral, right-angled, right-angled isosceles, acute, obtuse,
   with the type held while editing.
 - Altitude, median, angle bisector, perpendicular bisector and exterior angles.
+- Quadrilaterals: square, rectangle, parallelogram, rhombus, trapezium, kite and irregular, with
+  diagonals and their crossing point.
+- Regular polygons from pentagon to decagon, with centre, radii, central, interior and exterior
+  angles.
+- Circles: radius, diameter, chord, tangent, arc, sector, segment, central angle, inscribed angle
+  and cyclic quadrilateral. Several can be combined on one circle.
+- Grey shading and hatching, and labelled midpoints.
 - Vertex labels, angle arcs, right-angle squares, angle and side labels, ticks, parallel arrows,
   dashed and dotted lines, grey fill and notes.
 - SVG output with text drawn as outlines, so it looks the same on every computer.
