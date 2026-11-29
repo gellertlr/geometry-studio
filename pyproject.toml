@@ -11,7 +11,10 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 # PySide6-Essentials is the part of PySide6 that holds QtCore, QtGui, QtWidgets and QtSvg.
-dependencies = ["PySide6-Essentials>=6.8"]
+dependencies = [
+    "fonttools>=4.50",
+    "PySide6-Essentials>=6.8",
+]
 
 [project.gui-scripts]
 geometry-studio = "geostudio.app:main"
@@ -34,6 +37,10 @@ python_version = "3.12"
 files = ["src", "tests"]
 warn_unused_ignores = true
 warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = "fontTools.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

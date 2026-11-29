@@ -7,3 +7,6 @@
 - Project skeleton with an empty main window.
 - ruff, mypy and pytest setup, including a check that `model/` and `render/` do not import Qt.
 - GitHub Actions CI for Ubuntu and Windows.
+- Geometry maths, triangle types with editing constraints, and annotations.
+- SVG renderer with outlined DejaVu text, basic label placement and golden-file tests.
+- Diagram JSON serialisation.
