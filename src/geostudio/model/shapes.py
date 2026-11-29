@@ -1,5 +1,6 @@
 """Shapes. Side `i` of a polygon runs from vertex `i` to vertex `i + 1`."""
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -236,4 +237,193 @@ class Circle:
         return self.middle
 
 
-Shape = Triangle | Quadrilateral | RegularPolygon | Circle
+class AngleSetupKind(StrEnum):
+    """An arrangement of rays from one point."""
+
+    SINGLE = "single"
+    ON_LINE = "on_line"  # the first and last rays make a straight line
+    AT_POINT = "at_point"
+    VERTICALLY_OPPOSITE = "vertically_opposite"  # two lines crossing
+    PERPENDICULAR = "perpendicular"
+
+
+class AngleType(StrEnum):
+    """The type a single angle is held to while edited."""
+
+    ACUTE = "acute"
+    RIGHT = "right"
+    OBTUSE = "obtuse"
+    STRAIGHT = "straight"
+    REFLEX = "reflex"
+    REVOLUTION = "revolution"
+
+
+@dataclass
+class Ray:
+    """An arm leaving the vertex of an angle setup."""
+
+    heading: float  # degrees anticlockwise from the positive x-axis
+    length: float = 30.0
+    arrow: bool = False
+    end: VertexMark = field(default_factory=VertexMark)
+    mark: SideMark = field(default_factory=SideMark)
+
+
+@dataclass
+class AngleSetup:
+    """Rays from a point, kept in anticlockwise order.
+
+    Sector `i` runs anticlockwise from ray `i` to the next ray. A single angle has one
+    sector; angles on a straight line have no sector below the line.
+    """
+
+    id: str
+    kind: AngleSetupKind
+    vertex: Point
+    rays: list[Ray]
+    angles: list[AngleMark] = field(default_factory=list)
+    vertex_mark: VertexMark = field(default_factory=VertexMark)
+    angle_type: AngleType = AngleType.ACUTE  # used by a single angle
+
+    def __post_init__(self) -> None:
+        _pad(self.angles, self.sector_count, AngleMark)
+
+    @property
+    def sector_count(self) -> int:
+        """How many angles can be marked."""
+        if self.kind == AngleSetupKind.SINGLE:
+            return 1
+        if self.kind == AngleSetupKind.ON_LINE:
+            return len(self.rays) - 1
+        return len(self.rays)
+
+    def sector(self, index: int) -> tuple[float, float]:
+        """(start, sweep) of sector `index`. Two identical rays make a full revolution."""
+        start = self.rays[index].heading
+        sweep = (self.rays[(index + 1) % len(self.rays)].heading - start) % 360
+        return start % 360, sweep if sweep > 1e-6 else 360.0
+
+    def ray_end(self, index: int) -> Point:
+        """Far end of ray `index`."""
+        ray = self.rays[index]
+        return self.vertex + Point(ray.length, 0.0).rotated(ray.heading)
+
+    def centre(self) -> Point:
+        """The vertex."""
+        return self.vertex
+
+
+MAX_PARALLELS = 3
+
+
+@dataclass
+class ParallelSet:
+    """Two or three parallel lines cut by a transversal.
+
+    Line 0 is the top one before rotation. At each crossing the four angles are numbered
+    anticlockwise from the one between the line's forward end and the upper transversal.
+    So the angle at line `i`, quadrant `q`, has index `4 * i + q`.
+    """
+
+    id: str
+    middle: Point
+    count: int = 2
+    rotation: float = 0.0  # heading of the parallel lines
+    length: float = 80.0
+    spacing: float = 28.0
+    transversal: float = 62.0  # angle between the transversal and the lines, 0 to 180
+    overhang: float = 14.0  # how far the transversal runs past the outer lines
+    arrows: int = 1
+    show_values: bool = False
+    # Line labels in order: both ends of each parallel line, then both transversal ends.
+    ends: list[VertexMark] = field(default_factory=list)
+    crossings: list[VertexMark] = field(default_factory=list)
+    angles: list[AngleMark] = field(default_factory=list)
+    lines: list[SideMark] = field(default_factory=list)  # parallels, then the transversal
+
+    def __post_init__(self) -> None:
+        self.pad_marks()
+
+    def pad_marks(self) -> None:
+        """Match the mark lists to the number of lines."""
+        # The transversal's marks are last, so keep them when the number of lines changes.
+        if len(self.ends) >= 4 and len(self.ends) != 2 * self.count + 2:
+            tail = self.ends[-2:]
+            body = self.ends[:-2]
+            _pad(body, 2 * self.count, VertexMark)
+            self.ends = body + tail
+        _pad(self.ends, 2 * self.count + 2, VertexMark)
+        if len(self.lines) >= 2 and len(self.lines) != self.count + 1:
+            last = self.lines.pop()
+            _pad(self.lines, self.count, SideMark)
+            self.lines.append(last)
+        _pad(self.lines, self.count + 1, SideMark)
+        _pad(self.crossings, self.count, VertexMark)
+        _pad(self.angles, 4 * self.count, AngleMark)
+
+    def along(self) -> Point:
+        """Unit vector along the parallel lines."""
+        return Point(1.0, 0.0).rotated(self.rotation)
+
+    def across(self) -> Point:
+        """Unit vector along the transversal, pointing towards line 0."""
+        return Point(1.0, 0.0).rotated(self.rotation + self.transversal)
+
+    def offset(self, line: int) -> float:
+        """Signed distance of a parallel line from the middle."""
+        return ((self.count - 1) / 2 - line) * self.spacing
+
+    def crossing(self, line: int) -> Point:
+        """Where the transversal meets a parallel line."""
+        rise = math.sin(math.radians(self.transversal))
+        return self.middle + self.across() * (self.offset(line) / rise)
+
+    def line_ends(self, line: int) -> tuple[Point, Point]:
+        """Ends of parallel line `line`, or of the transversal when `line == count`."""
+        if line < self.count:
+            centre = self.middle + self.along().perpendicular() * self.offset(line)
+            half = self.along() * (self.length / 2)
+            return centre - half, centre + half
+        beyond = self.across() * self.overhang
+        return self.crossing(self.count - 1) - beyond, self.crossing(0) + beyond
+
+    def sector(self, index: int) -> tuple[float, float]:
+        """(start, sweep) of angle `index`."""
+        quadrant = index % 4
+        a = self.transversal
+        starts, sweeps = (0.0, a, 180.0, 180.0 + a), (a, 180.0 - a, a, 180.0 - a)
+        return (self.rotation + starts[quadrant]) % 360, sweeps[quadrant]
+
+    def centre(self) -> Point:
+        """Middle of the figure."""
+        return self.middle
+
+
+class LineKind(StrEnum):
+    """Segment, ray (one arrowhead) or line (two)."""
+
+    SEGMENT = "segment"
+    RAY = "ray"
+    LINE = "line"
+
+
+@dataclass
+class LineShape:
+    """A single straight line, ray or segment."""
+
+    id: str
+    kind: LineKind
+    start: Point
+    end: Point
+    ends: list[VertexMark] = field(default_factory=list)
+    mark: SideMark = field(default_factory=SideMark)
+
+    def __post_init__(self) -> None:
+        _pad(self.ends, 2, VertexMark)
+
+    def centre(self) -> Point:
+        """Midpoint."""
+        return (self.start + self.end) * 0.5
+
+
+Shape = Triangle | Quadrilateral | RegularPolygon | Circle | AngleSetup | ParallelSet | LineShape

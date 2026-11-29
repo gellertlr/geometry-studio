@@ -75,7 +75,7 @@ class Arc:
     def bounds(self, line_width: float) -> Bounds:
         """Area covered, including the stroke."""
         angles = [self.start, self.start + self.sweep]
-        angles += [a for a in (0, 90, 180, 270, 360, 450, 540, 630) if angles[0] < a < angles[1]]
+        angles += [a for a in range(0, 811, 90) if angles[0] < a < angles[1]]
         return Bounds.around([self.point_at(a) for a in angles], line_width / 2)
 
 

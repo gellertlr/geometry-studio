@@ -9,7 +9,6 @@ from geostudio.model.geometry import (
     distance,
     hatch_segments,
     heading,
-    midpoint,
     project_onto_line,
 )
 from geostudio.render.labels import beside, place_in_angle
@@ -86,12 +85,31 @@ class Builder:
         centre = beside(at, away, shape, self.style.label_gap)
         self.label(shape, centre + offset, key=key)
 
+    def arrow_head(self, tip: Point, direction_of_travel: Point) -> None:
+        """A filled head showing that a line carries on."""
+        size = self.style.arrow_size * 1.2
+        forward = direction_of_travel.unit()
+        back = tip - forward * size
+        wing = forward.perpendicular() * size * 0.38
+        self.lines.append(
+            Path((tip, back + wing, back - wing), closed=True, stroke=False, fill=self.style.colour)
+        )
+
     def side_marks(
-        self, start: Point, end: Point, outward: Point, mark: SideMark, key: str
+        self,
+        start: Point,
+        end: Point,
+        outward: Point,
+        mark: SideMark,
+        key: str,
+        position: float = 0.5,
     ) -> None:
-        """Ticks, arrows, midpoint and length label of a line segment."""
+        """Ticks, arrows, midpoint and length label of a line segment.
+
+        `position` says how far along the line they sit.
+        """
         style = self.style
-        middle = midpoint(start, end)
+        middle = start + (end - start) * position
         along = (end - start).unit()
 
         # When a side has both ticks and arrows, move them apart.

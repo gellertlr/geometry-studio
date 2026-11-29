@@ -23,7 +23,8 @@ from geostudio.app import create_application
 from geostudio.io.export import ExportOptions, Format
 from geostudio.model.annotations import ConstructionKind
 from geostudio.model.editing import rotate
-from geostudio.model.geometry import Point, distance
+from geostudio.model.geometry import Point, direction, distance
+from geostudio.model.lines import PairKind, pair_indices
 from geostudio.model.shapes import ElementKind, TriangleKind
 from geostudio.render.primitives import Text
 from geostudio.render.svg import render
@@ -388,3 +389,62 @@ def test_every_draggable_label_belongs_to_a_mark() -> None:
                 owner, part, index = text.key.split("/")
                 mark = label_mark(diagram.shape(owner), part, int(index))
                 assert hasattr(mark, "offset"), (name, text.key)
+
+
+def test_alternate_angles_through_the_editor(window: MainWindow) -> None:
+    add_from_gallery(window, "Lines & Angles/Parallel lines")
+    kinds_before = 4  # the corresponding pairs come first in the list
+    find(window, QComboBox, "pair").activated.emit(kinds_before + 1)
+    settle()
+    type_into(window, "transversal", "72")
+    first, second = pair_indices(PairKind.ALTERNATE, 0)
+    type_into(window, f"angle{first}_label", "72°")
+    type_into(window, f"angle{second}_label", "y")
+    parallels = shape(window)
+    assert parallels.transversal == 72
+    assert [m.label for m in parallels.angles if m.label] == ["72°", "y"]
+    find(window, QSpinBox, "line_count").setValue(3)
+    settle()
+    assert len(shape(window).angles) == 12
+
+
+def test_dragging_an_arm_and_clicking_an_angle(window: MainWindow) -> None:
+    setup = add_from_gallery(window, "Lines & Angles/Angles on a straight line")
+    start = window.canvas.to_screen(setup.ray_end(1))
+    end = window.canvas.to_screen(setup.vertex + direction(100) * 30)
+    drag(window, start, end)
+    assert shape(window).sector(0)[1] == pytest.approx(100, abs=1)
+    inside = window.canvas.to_screen(setup.vertex + direction(40) * 7)
+    target = window.canvas.target_at(inside)
+    assert target == Target("angle", setup.id, 0)
+    menu = window.canvas.context_menu(target)
+    next(a for a in menu.actions() if a.text() == "Triple arc").trigger()
+    assert shape(window).angles[0].arcs == 3
+
+
+@pytest.mark.parametrize(
+    ("key", "entry"),
+    [
+        ("Lines & Angles/Line segment", "2 ticks"),
+        ("Lines & Angles/Parallel lines", "Dashed line"),
+        ("Lines & Angles/Perpendicular lines", "Show length"),
+    ],
+)
+def test_line_menus(window: MainWindow, key: str, entry: str) -> None:
+    added = add_from_gallery(window, key)
+    menu = window.canvas.context_menu(Target("side", added.id, 0))
+    before = copy.deepcopy(added)
+    next(a for a in menu.actions() if a.text() == entry).trigger()
+    assert shape(window) != before
+
+
+def test_arm_panel(window: MainWindow) -> None:
+    add_from_gallery(window, "Lines & Angles/Angles around a point")
+    find(window, QPushButton, "add_ray").click()
+    settle()
+    assert len(shape(window).rays) == 4
+    type_into(window, "ray_length0", "4,5")
+    assert shape(window).rays[0].length == pytest.approx(45)
+    find(window, QPushButton, "remove_ray1").click()
+    settle()
+    assert len(shape(window).rays) == 3

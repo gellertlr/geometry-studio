@@ -6,9 +6,9 @@ from typing import Any
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpinBox
 
-from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading
+from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.formatting import format_number, parse_number
-from geostudio.model.shapes import Circle, Polygon
+from geostudio.model.shapes import Polygon, Shape
 from geostudio.ui.editor import Editor
 
 # Finds the object to change inside a (copied) shape.
@@ -79,7 +79,7 @@ class ShapeFields:
     must still change the shape it was showing.
     """
 
-    def __init__(self, editor: Editor, shape: Polygon | Circle) -> None:
+    def __init__(self, editor: Editor, shape: Shape | Polygon) -> None:
         self.editor = editor
         self.shape_id = shape.id
         self.separator = editor.diagram.decimal_separator
@@ -131,6 +131,23 @@ class ShapeFields:
             self.edit(lambda shape: apply(shape, read_number(cleaned)))
 
         return text_field(format_number(value, decimals, self.separator), commit, name)
+
+    def line_mark(self, form: QFormLayout, mark: SideMark, locate: Locate, name: str) -> None:
+        """Label, ticks, arrows and style of a line."""
+        form.addRow("Line label", self.text(locate, "label", mark.label, f"{name}_label"))
+        form.addRow(
+            self.check("Show length", locate, "show_value", mark.show_value, f"{name}_value")
+        )
+        form.addRow(
+            "Ticks", count_box(mark.ticks, 0, 3, self.put(locate, "ticks"), f"{name}_ticks")
+        )
+        form.addRow(
+            "Arrows", count_box(mark.arrows, 0, 3, self.put(locate, "arrows"), f"{name}_arrows")
+        )
+        form.addRow(
+            "Line",
+            self.choice(LINE_CHOICES, locate, "line_style", mark.line_style, f"{name}_style"),
+        )
 
     def angle_mark(self, form: QFormLayout, mark: AngleMark, locate: Locate, name: str) -> None:
         """All the fields of an angle marking."""

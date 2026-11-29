@@ -6,22 +6,29 @@ from functools import partial
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QListView, QListWidget, QListWidgetItem, QWidget
 
-from geostudio.model.document import Diagram
+from geostudio.model.document import Diagram, point_marks
 from geostudio.model.factory import (
+    new_angle,
+    new_angle_setup,
     new_circle,
+    new_line,
+    new_parallels,
     new_quadrilateral,
     new_regular_polygon,
     new_triangle,
     next_letters,
 )
+from geostudio.model.lines import PAIR_NAMES, PairKind
 from geostudio.model.shapes import (
     MAX_REGULAR_SIDES,
     MIN_REGULAR_SIDES,
     POLYGON_NAMES,
-    Circle,
+    AngleSetupKind,
+    AngleType,
     ElementKind,
+    LineKind,
     QuadKind,
     Shape,
     TriangleKind,
@@ -30,6 +37,7 @@ from geostudio.render.style import Style
 from geostudio.render.svg import render
 from geostudio.ui.circle_panel import ELEMENT_NAMES
 from geostudio.ui.editor import Editor
+from geostudio.ui.line_panel import LINE_NAMES, SETUP_NAMES
 from geostudio.ui.polygon_panel import QUAD_NAMES, TRIANGLE_NAMES
 
 THUMBNAIL = QSize(72, 56)
@@ -54,6 +62,36 @@ def _circle(kind: ElementKind | None, shape_id: str, used: set[str]) -> Shape:
     return new_circle(shape_id, *([kind] if kind else []), used=used)
 
 
+def _angle(angle_type: AngleType, shape_id: str, used: set[str]) -> Shape:
+    return new_angle(shape_id, angle_type, used)
+
+
+def _setup(kind: AngleSetupKind, shape_id: str, used: set[str]) -> Shape:
+    return new_angle_setup(shape_id, kind, used)
+
+
+def _parallels(count: int, pair: PairKind | None, shape_id: str, used: set[str]) -> Shape:
+    return new_parallels(shape_id, count, pair, used)
+
+
+def _line(kind: LineKind, shape_id: str, used: set[str]) -> Shape:
+    return new_line(shape_id, kind, used)
+
+
+def _lines_and_angles() -> list[tuple[str, Maker]]:
+    entries: list[tuple[str, Maker]] = [
+        (f"{t.value.title()} angle", partial(_angle, t)) for t in AngleType
+    ]
+    entries += [(title, partial(_setup, kind)) for kind, title in SETUP_NAMES.items()]
+    entries += [
+        ("Parallel lines", partial(_parallels, 2, None)),
+        ("Three parallel lines", partial(_parallels, 3, None)),
+    ]
+    entries += [(title, partial(_parallels, 2, kind)) for kind, title in PAIR_NAMES.items()]
+    entries += [(title, partial(_line, kind)) for kind, title in LINE_NAMES.items()]
+    return entries
+
+
 def catalogue() -> list[tuple[str, list[tuple[str, Maker]]]]:
     """(group title, [(shape title, maker)])."""
     circles: list[tuple[str, Maker]] = [("Circle", partial(_circle, None))]
@@ -75,20 +113,17 @@ def catalogue() -> list[tuple[str, list[tuple[str, Maker]]]]:
             ],
         ),
         ("Circles", circles),
+        ("Lines & Angles", _lines_and_angles()),
     ]
 
 
 def thumbnail(make: Maker) -> QIcon:
     """A small unlabelled picture of a shape, drawn by the real renderer."""
     shape = make("thumb", set())
-    if isinstance(shape, Circle):
-        shape.centre_mark.label = ""
-        for element in shape.elements:
-            for mark in element.points:
-                mark.label = ""
-    else:
-        for mark in shape.vertices:
-            mark.label = ""
+    for mark in point_marks(shape):
+        mark.label = ""
+    for angle in getattr(shape, "angles", []):
+        angle.label = ""
     style = Style(line_width=1.1, right_angle_size=6.0, dot_radius=1.4)
     rendering = render(Diagram([shape]), style, margin=2)
     renderer = QSvgRenderer(QByteArray(rendering.svg.encode()))
@@ -116,7 +151,10 @@ class ShapeGallery(QListWidget):
         self.editor = editor
         self._makers: dict[str, Maker] = {}
         self.setIconSize(THUMBNAIL)
-        self.setFixedWidth(230)
+        self.setFixedWidth(250)
+        self.setWordWrap(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setResizeMode(QListView.ResizeMode.Adjust)
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)

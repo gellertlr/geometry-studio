@@ -2,13 +2,16 @@
 
 import math
 
-from geostudio.model import constraints, quad_constraints
+from geostudio.model import constraints, lines, quad_constraints
 from geostudio.model.constraints import MIN_SIDE, ConstraintError
 from geostudio.model.geometry import Point, distance, heading
 from geostudio.model.shapes import (
+    AngleSetup,
     Circle,
     CircleElement,
     ElementKind,
+    LineShape,
+    ParallelSet,
     Polygon,
     Quadrilateral,
     RegularPolygon,
@@ -27,7 +30,37 @@ def handles(shape: Shape) -> list[Point]:
     if isinstance(shape, Circle):
         rim = [shape.point_at(t) for element in shape.elements for t in element.at]
         return [shape.middle, shape.point_at(0), *rim]
+    if isinstance(shape, AngleSetup):
+        return [shape.vertex, *(shape.ray_end(i) for i in range(len(shape.rays)))]
+    if isinstance(shape, ParallelSet):
+        return lines.parallel_handles(shape)
+    if isinstance(shape, LineShape):
+        return [shape.start, shape.end]
     return list(shape.points)
+
+
+def segments(shape: Shape) -> list[tuple[Point, Point]]:
+    """The straight lines of a shape, for clicking on."""
+    if isinstance(shape, Circle):
+        return []
+    if isinstance(shape, AngleSetup):
+        return [(shape.vertex, shape.ray_end(i)) for i in range(len(shape.rays))]
+    if isinstance(shape, ParallelSet):
+        return [shape.line_ends(i) for i in range(shape.count + 1)]
+    if isinstance(shape, LineShape):
+        return [(shape.start, shape.end)]
+    return [shape.side_ends(i) for i in range(shape.count)]
+
+
+def angle_sites(shape: Shape) -> list[tuple[int, Point, float, float]]:
+    """(index, vertex, start, sweep) of every angle that can be marked in `shape.angles`."""
+    if isinstance(shape, Circle | LineShape):
+        return []
+    if isinstance(shape, AngleSetup):
+        return [(i, shape.vertex, *shape.sector(i)) for i in range(shape.sector_count)]
+    if isinstance(shape, ParallelSet):
+        return [(i, shape.crossing(i // 4), *shape.sector(i)) for i in range(4 * shape.count)]
+    return [(i, shape.points[i], *shape.interior(i)) for i in range(shape.count)]
 
 
 def move_handle(shape: Shape, index: int, target: Point) -> None:
@@ -38,6 +71,20 @@ def move_handle(shape: Shape, index: int, target: Point) -> None:
         shape.points = quad_constraints.move_vertex(shape, index, target)
     elif isinstance(shape, RegularPolygon):
         _move_regular(shape, index, target)
+    elif isinstance(shape, AngleSetup):
+        if index == 0:
+            shape.vertex = target
+        else:
+            lines.move_ray(shape, index - 1, target)
+    elif isinstance(shape, ParallelSet):
+        lines.move_parallel_handle(shape, index, target)
+    elif isinstance(shape, LineShape):
+        other = shape.end if index == 0 else shape.start
+        if distance(other, target) >= MIN_SIDE:
+            if index == 0:
+                shape.start = target
+            else:
+                shape.end = target
     elif index == 0:
         shape.middle = target
     elif index == 1:
@@ -97,8 +144,12 @@ def set_angle(shape: Polygon, index: int, degrees: float) -> None:
 
 def translate(shape: Shape, delta: Point) -> None:
     """Move the shape by `delta`."""
-    if isinstance(shape, Circle):
+    if isinstance(shape, Circle | ParallelSet):
         shape.middle = shape.middle + delta
+    elif isinstance(shape, AngleSetup):
+        shape.vertex = shape.vertex + delta
+    elif isinstance(shape, LineShape):
+        shape.start, shape.end = shape.start + delta, shape.end + delta
     else:
         shape.points = [p + delta for p in shape.points]
 
@@ -108,6 +159,15 @@ def rotate(shape: Shape, degrees: float) -> None:
     if isinstance(shape, Circle):
         for element in shape.elements:
             element.at = [(t + degrees) % 360 for t in element.at]
+    elif isinstance(shape, AngleSetup):
+        for ray in shape.rays:
+            ray.heading = (ray.heading + degrees) % 360
+    elif isinstance(shape, ParallelSet):
+        shape.rotation = (shape.rotation + degrees) % 360
+    elif isinstance(shape, LineShape):
+        centre = shape.centre()
+        shape.start = shape.start.rotated(degrees, centre)
+        shape.end = shape.end.rotated(degrees, centre)
     else:
         centre = shape.centre()
         shape.points = [p.rotated(degrees, centre) for p in shape.points]
@@ -119,13 +179,58 @@ def flip(shape: Shape, horizontal: bool = True) -> None:
     if isinstance(shape, Circle):
         for element in shape.elements:
             _flip_element(element, horizontal)
+    elif isinstance(shape, AngleSetup):
+        lines.flip_setup(shape, horizontal)
+    elif isinstance(shape, ParallelSet):
+        _flip_parallels(shape, horizontal)
+    elif isinstance(shape, LineShape):
+        centre = shape.centre()
+        shape.start = _mirror(shape.start, centre, horizontal)
+        shape.end = _mirror(shape.end, centre, horizontal)
     else:
         centre = shape.centre()
-        if horizontal:
-            shape.points = [Point(2 * centre.x - p.x, p.y) for p in shape.points]
-        else:
-            shape.points = [Point(p.x, 2 * centre.y - p.y) for p in shape.points]
+        shape.points = [_mirror(p, centre, horizontal) for p in shape.points]
     reset_offsets(shape)
+
+
+def _mirror(point: Point, centre: Point, horizontal: bool) -> Point:
+    if horizontal:
+        return Point(2 * centre.x - point.x, point.y)
+    return Point(point.x, 2 * centre.y - point.y)
+
+
+def _flip_parallels(shape: ParallelSet, horizontal: bool) -> None:
+    """Mirror parallel lines, moving each mark to its mirrored angle.
+
+    The lines keep their reading direction, so only the transversal's slant changes
+    (left-right), or the order of the lines as well (top-bottom).
+    """
+    rotation = shape.rotation
+    shape.rotation = (-rotation) % 360
+    shape.transversal = 180 - shape.transversal
+    old = list(shape.angles)
+    for line in range(shape.count):
+        if horizontal:
+            # Quadrants swap left for right.
+            source, order = line, (1, 0, 3, 2)
+        else:
+            # Quadrants swap top for bottom, and the lines change places.
+            source, order = shape.count - 1 - line, (3, 2, 1, 0)
+        for quadrant in range(4):
+            shape.angles[4 * line + quadrant] = old[4 * source + order[quadrant]]
+    if horizontal:
+        for line in range(shape.count):
+            shape.ends[2 * line], shape.ends[2 * line + 1] = (
+                shape.ends[2 * line + 1],
+                shape.ends[2 * line],
+            )
+    else:
+        parallel = shape.ends[: 2 * shape.count]
+        pairs = [parallel[2 * i : 2 * i + 2] for i in range(shape.count)]
+        shape.ends[: 2 * shape.count] = [mark for pair in reversed(pairs) for mark in pair]
+        shape.ends[-2], shape.ends[-1] = shape.ends[-1], shape.ends[-2]
+        shape.lines[: shape.count] = shape.lines[: shape.count][::-1]
+        shape.crossings.reverse()
 
 
 def _flip_element(element: CircleElement, horizontal: bool) -> None:
@@ -145,6 +250,26 @@ def _flip_element(element: CircleElement, horizontal: bool) -> None:
 def reset_offsets(shape: Shape) -> None:
     """Forget manual label nudges, which no longer make sense once a shape has turned."""
     zero = Point(0.0, 0.0)
+    if isinstance(shape, AngleSetup):
+        shape.vertex_mark.offset = zero
+        for ray in shape.rays:
+            ray.end.offset = ray.mark.offset = zero
+        for angle in shape.angles:
+            angle.offset = zero
+        return
+    if isinstance(shape, ParallelSet):
+        for end in [*shape.ends, *shape.crossings]:
+            end.offset = zero
+        for line in shape.lines:
+            line.offset = zero
+        for angle in shape.angles:
+            angle.offset = zero
+        return
+    if isinstance(shape, LineShape):
+        shape.mark.offset = zero
+        for end in shape.ends:
+            end.offset = zero
+        return
     if isinstance(shape, Circle):
         shape.centre_mark.offset = zero
         for element in shape.elements:

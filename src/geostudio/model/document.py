@@ -18,11 +18,18 @@ from geostudio.model.annotations import (
 from geostudio.model.formatting import DEFAULT_SEPARATOR
 from geostudio.model.geometry import Point
 from geostudio.model.shapes import (
+    AngleSetup,
+    AngleSetupKind,
+    AngleType,
     Circle,
     CircleElement,
     ElementKind,
+    LineKind,
+    LineShape,
+    ParallelSet,
     QuadKind,
     Quadrilateral,
+    Ray,
     RegularPolygon,
     Shape,
     Triangle,
@@ -36,6 +43,9 @@ _TYPE_NAMES: dict[type, str] = {
     Quadrilateral: "quadrilateral",
     RegularPolygon: "regular_polygon",
     Circle: "circle",
+    AngleSetup: "angle_setup",
+    ParallelSet: "parallels",
+    LineShape: "line",
 }
 
 
@@ -64,15 +74,20 @@ class Diagram:
 
     def used_labels(self) -> set[str]:
         """Point letters already on the canvas."""
-        marks: list[VertexMark] = []
-        for shape in self.shapes:
-            if isinstance(shape, Circle):
-                marks.append(shape.centre_mark)
-                for element in shape.elements:
-                    marks.extend(element.points)
-            else:
-                marks.extend(shape.vertices)
-        return {mark.label for mark in marks if mark.label}
+        return {m.label for shape in self.shapes for m in point_marks(shape) if m.label}
+
+
+def point_marks(shape: Shape) -> list[VertexMark]:
+    """Every mark that names a point of a shape."""
+    if isinstance(shape, Circle):
+        return [shape.centre_mark, *(m for element in shape.elements for m in element.points)]
+    if isinstance(shape, AngleSetup):
+        return [shape.vertex_mark, *(ray.end for ray in shape.rays)]
+    if isinstance(shape, ParallelSet):
+        return [*shape.ends, *shape.crossings]
+    if isinstance(shape, LineShape):
+        return list(shape.ends)
+    return list(shape.vertices)
 
 
 def to_dict(diagram: Diagram) -> dict[str, Any]:
@@ -143,6 +158,9 @@ def _shape(item: dict[str, Any]) -> Shape:
             }
         )
 
+    if kind in ("angle_setup", "parallels", "line"):
+        return _line_shape(kind, data)
+
     data["points"] = [_point(p) for p in data["points"]]
     data["vertices"] = [_vertex_mark(m) for m in data["vertices"]]
     data["angles"] = [_angle_mark(m) for m in data["angles"]]
@@ -166,3 +184,43 @@ def _shape(item: dict[str, Any]) -> Shape:
         data["central_angle"] = _angle_mark(data["central_angle"])
         return RegularPolygon(**data)
     raise ValueError(f"Unknown shape type: {kind!r}")
+
+
+def _ray(data: dict[str, Any]) -> Ray:
+    return Ray(**{**data, "end": _vertex_mark(data["end"]), "mark": _side_mark(data["mark"])})
+
+
+def _line_shape(kind: str, data: dict[str, Any]) -> Shape:
+    if kind == "angle_setup":
+        return AngleSetup(
+            **{
+                **data,
+                "kind": AngleSetupKind(data["kind"]),
+                "vertex": _point(data["vertex"]),
+                "rays": [_ray(r) for r in data["rays"]],
+                "angles": [_angle_mark(m) for m in data["angles"]],
+                "vertex_mark": _vertex_mark(data["vertex_mark"]),
+                "angle_type": AngleType(data["angle_type"]),
+            }
+        )
+    if kind == "parallels":
+        return ParallelSet(
+            **{
+                **data,
+                "middle": _point(data["middle"]),
+                "ends": [_vertex_mark(m) for m in data["ends"]],
+                "crossings": [_vertex_mark(m) for m in data["crossings"]],
+                "angles": [_angle_mark(m) for m in data["angles"]],
+                "lines": [_side_mark(m) for m in data["lines"]],
+            }
+        )
+    return LineShape(
+        **{
+            **data,
+            "kind": LineKind(data["kind"]),
+            "start": _point(data["start"]),
+            "end": _point(data["end"]),
+            "ends": [_vertex_mark(m) for m in data["ends"]],
+            "mark": _side_mark(data["mark"]),
+        }
+    )

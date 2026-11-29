@@ -14,3 +14,6 @@
 - Export to PNG, SVG, PDF and the clipboard, with DPI, margin, background and width options.
 - Quadrilaterals, regular polygons and circles with all their features.
 - Hatching, midpoint and intersection points.
+- Angle arrangements, parallel lines with a transversal and its pair presets, segments, rays
+  and lines.
+- Angle labels sit slightly further from their arcs.

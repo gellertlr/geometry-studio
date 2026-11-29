@@ -25,10 +25,17 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QMenu, QWidget
 
-from geostudio.model.annotations import AngleStyle, LineStyle, Shading
+from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.commands import ReplaceShape
 from geostudio.model.document import Diagram
-from geostudio.model.editing import handles, move_handle, rotate, translate
+from geostudio.model.editing import (
+    angle_sites,
+    handles,
+    move_handle,
+    rotate,
+    segments,
+    translate,
+)
 from geostudio.model.factory import new_element
 from geostudio.model.geometry import (
     Point,
@@ -37,9 +44,13 @@ from geostudio.model.geometry import (
     heading,
     point_in_polygon,
 )
+from geostudio.model.lines import PAIR_NAMES, mark_pair, pair_options
 from geostudio.model.shapes import (
+    AngleSetup,
     Circle,
     ElementKind,
+    LineShape,
+    ParallelSet,
     Polygon,
     Quadrilateral,
     RegularPolygon,
@@ -72,6 +83,22 @@ def label_mark(shape: Shape, part: str, index: int) -> Any:
         if part.startswith("element"):
             return element.mark
         return element.angles[index]
+    if isinstance(shape, AngleSetup):
+        if part == "vertex":
+            return shape.vertex_mark
+        if part == "end":
+            return shape.rays[index].end
+        return shape.rays[index].mark if part == "ray" else shape.angles[index]
+    if isinstance(shape, ParallelSet):
+        marks = {
+            "end": shape.ends,
+            "cross": shape.crossings,
+            "line": shape.lines,
+            "angle": shape.angles,
+        }
+        return marks[part][index]  # type: ignore[index]
+    if isinstance(shape, LineShape):
+        return shape.ends[index] if part == "end" else shape.mark
     if part == "vertex":
         return shape.vertices[index]
     if part == "angle":
@@ -204,7 +231,7 @@ class Canvas(QWidget):
         if isinstance(shape, Circle):
             top = middle.y() - shape.radius * self.scale
         else:
-            top = min(self.to_screen(p).y() for p in shape.points)
+            top = min(self.to_screen(p).y() for p in handles(shape))
         return QPointF(middle.x(), top - self._stem())
 
     def _stem(self) -> float:
@@ -262,20 +289,25 @@ class Canvas(QWidget):
                         part, index = rest.split("/")
                         return Target("label", owner, int(index), part)
         for s in shapes:
-            if isinstance(s, Polygon):
-                for i in range(s.count):
-                    if distance_to_segment(point, *s.side_ends(i)) <= tolerance:
-                        return Target("side", s.id, i)
+            for i, (start, end) in enumerate(segments(s)):
+                if distance_to_segment(point, start, end) <= tolerance:
+                    return Target("side", s.id, i)
         reach = self.editor.style.arc_radius + 3
         for s in shapes:
             if isinstance(s, Circle):
                 if distance(point, s.middle) <= s.radius + tolerance:
                     return Target("body", s.id)
-            elif point_in_polygon(point, s.points):
-                nearest = min(range(s.count), key=lambda i: distance(point, s.points[i]))
-                if distance(point, s.points[nearest]) <= reach:
-                    return Target("angle", s.id, nearest)
-                return Target("body", s.id)
+            elif isinstance(s, Polygon):
+                if point_in_polygon(point, s.points):
+                    nearest = min(range(s.count), key=lambda i: distance(point, s.points[i]))
+                    if distance(point, s.points[nearest]) <= reach:
+                        return Target("angle", s.id, nearest)
+                    return Target("body", s.id)
+            else:
+                for number, vertex, start_at, sweep in angle_sites(s):
+                    inside = (heading(point - vertex) - start_at) % 360 <= sweep
+                    if inside and distance(point, vertex) <= reach:
+                        return Target("angle", s.id, number)
         return None
 
     # Dragging ----------------------------------------------------------------------
@@ -381,8 +413,10 @@ class Canvas(QWidget):
         shape = self.editor.diagram.shape(target.shape_id)
         if isinstance(shape, Circle):
             self._circle_menu(menu, shape)
-        else:
+        elif isinstance(shape, Polygon):
             self._polygon_menu(menu, shape, target)
+        else:
+            self._straight_menu(menu, shape, target)
         if menu.actions():
             menu.addSeparator()
         menu.addAction("Delete").triggered.connect(self.editor.delete_selected)
@@ -402,6 +436,58 @@ class Canvas(QWidget):
             item.setChecked(checked)
         item.triggered.connect(lambda _=False: self.editor.edit(change, shape_id))
 
+    def _angle_entries(
+        self, menu: QMenu, shape_id: str, mark: AngleMark, locate: Callable[[Any], AngleMark]
+    ) -> None:
+        def choose(style: AngleStyle, arcs: int) -> Callable[[Any], None]:
+            def change(shape: Any) -> None:
+                locate(shape).style, locate(shape).arcs = style, arcs
+
+            return change
+
+        for title, style, arcs in (
+            ("No angle mark", AngleStyle.NONE, 1),
+            ("Single arc", AngleStyle.ARC, 1),
+            ("Double arc", AngleStyle.ARC, 2),
+            ("Triple arc", AngleStyle.ARC, 3),
+            ("Right-angle square", AngleStyle.RIGHT, 1),
+        ):
+            current = mark.style == style and (style != AngleStyle.ARC or mark.arcs == arcs)
+            self._entry(menu, shape_id, title, choose(style, arcs), current)
+        menu.addSeparator()
+        self._entry(
+            menu,
+            shape_id,
+            "Show angle size",
+            lambda s: setattr(locate(s), "show_value", not mark.show_value),
+            mark.show_value,
+        )
+
+    def _line_entries(
+        self, menu: QMenu, shape_id: str, mark: SideMark, locate: Callable[[Any], SideMark]
+    ) -> None:
+        def put(name: str, value: object) -> Callable[[Any], None]:
+            return lambda s: setattr(locate(s), name, value)
+
+        for count, title in enumerate(("No ticks", "1 tick", "2 ticks", "3 ticks")):
+            self._entry(menu, shape_id, title, put("ticks", count), mark.ticks == count)
+        menu.addSeparator()
+        for count, title in enumerate(("No arrows", "Arrows >", "Arrows >>", "Arrows >>>")):
+            self._entry(menu, shape_id, title, put("arrows", count), mark.arrows == count)
+        menu.addSeparator()
+        for style in LineStyle:
+            self._entry(
+                menu,
+                shape_id,
+                f"{style.value.title()} line",
+                put("line_style", style),
+                mark.line_style == style,
+            )
+        menu.addSeparator()
+        for title, name in (("Show length", "show_value"), ("Dot at midpoint", "midpoint_dot")):
+            current = getattr(mark, name)
+            self._entry(menu, shape_id, title, put(name, not current), current)
+
     def _polygon_menu(self, menu: QMenu, shape: Polygon, target: Target) -> None:
         i = target.index
         part = target.key if target.part == "label" else target.part
@@ -409,79 +495,55 @@ class Canvas(QWidget):
         def action(title: str, change: Callable[[Any], None], checked: bool | None = None) -> None:
             self._entry(menu, shape.id, title, change, checked)
 
-        def put(path: str, name: str, value: object) -> Callable[[Any], None]:
-            return lambda s: setattr(getattr(s, path)[i] if path else s, name, value)
+        def put(name: str, value: object) -> Callable[[Any], None]:
+            return lambda s: setattr(s, name, value)
 
         if part in ("vertex", "angle") and i < shape.count:
-            angle = shape.angles[i]
-
-            def set_angle_mark(style: AngleStyle, arcs: int = 1) -> Callable[[Any], None]:
-                def change(s: Polygon) -> None:
-                    s.angles[i].style, s.angles[i].arcs = style, arcs
-
-                return change
-
-            for title, style, arcs in (
-                ("No angle mark", AngleStyle.NONE, 1),
-                ("Single arc", AngleStyle.ARC, 1),
-                ("Double arc", AngleStyle.ARC, 2),
-                ("Triple arc", AngleStyle.ARC, 3),
-                ("Right-angle square", AngleStyle.RIGHT, 1),
-            ):
-                current = angle.style == style and (style != AngleStyle.ARC or angle.arcs == arcs)
-                action(title, set_angle_mark(style, arcs), current)
-            menu.addSeparator()
-            action(
-                "Show angle size",
-                put("angles", "show_value", not angle.show_value),
-                angle.show_value,
-            )
+            self._angle_entries(menu, shape.id, shape.angles[i], lambda s: s.angles[i])
             dot = shape.vertices[i].dot
-            action("Dot at vertex", put("vertices", "dot", not dot), dot)
+            action("Dot at vertex", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
         elif part == "side" and i < shape.count:
-            side = shape.sides[i]
-            for count, title in enumerate(("No ticks", "1 tick", "2 ticks", "3 ticks")):
-                action(title, put("sides", "ticks", count), side.ticks == count)
-            menu.addSeparator()
-            for count, title in enumerate(("No arrows", "Arrows >", "Arrows >>", "Arrows >>>")):
-                action(title, put("sides", "arrows", count), side.arrows == count)
-            menu.addSeparator()
-            for line_style in LineStyle:
-                action(
-                    f"{line_style.value.title()} line",
-                    put("sides", "line_style", line_style),
-                    side.line_style == line_style,
-                )
-            menu.addSeparator()
-            action(
-                "Show length",
-                put("sides", "show_value", not side.show_value),
-                side.show_value,
-            )
-            action(
-                "Dot at midpoint",
-                put("sides", "midpoint_dot", not side.midpoint_dot),
-                side.midpoint_dot,
-            )
+            self._line_entries(menu, shape.id, shape.sides[i], lambda s: s.sides[i])
         else:
             for shading in Shading:
-                action(
-                    SHADING_NAMES[shading],
-                    put("", "shading", shading),
-                    shape.shading == shading,
-                )
+                action(SHADING_NAMES[shading], put("shading", shading), shape.shading == shading)
             if isinstance(shape, Quadrilateral):
                 menu.addSeparator()
                 shown = not all(shape.diagonals)
-                action("Diagonals", put("", "diagonals", [shown, shown]), not shown)
+                action("Diagonals", put("diagonals", [shown, shown]), not shown)
             if isinstance(shape, RegularPolygon):
                 menu.addSeparator()
                 action(
                     "Centre point",
-                    put("", "show_centre", not shape.show_centre),
+                    put("show_centre", not shape.show_centre),
                     shape.show_centre,
                 )
-                action("Radii", put("", "show_radii", not shape.show_radii), shape.show_radii)
+                action("Radii", put("show_radii", not shape.show_radii), shape.show_radii)
+
+    def _straight_menu(
+        self, menu: QMenu, shape: AngleSetup | ParallelSet | LineShape, target: Target
+    ) -> None:
+        i = target.index
+        part = target.key if target.part == "label" else target.part
+        if part == "angle" and not isinstance(shape, LineShape):
+            self._angle_entries(menu, shape.id, shape.angles[i], lambda s: s.angles[i])
+        elif part in ("side", "line", "ray"):
+            if isinstance(shape, LineShape):
+                self._line_entries(menu, shape.id, shape.mark, lambda s: s.mark)
+            elif isinstance(shape, AngleSetup):
+                self._line_entries(menu, shape.id, shape.rays[i].mark, lambda s: s.rays[i].mark)
+            else:
+                self._line_entries(menu, shape.id, shape.lines[i], lambda s: s.lines[i])
+        if isinstance(shape, ParallelSet):
+            menu.addSeparator()
+            pairs = menu.addMenu("Highlight a pair")
+            for kind, title in PAIR_NAMES.items():
+                for option in range(pair_options(kind)):
+
+                    def change(s: Any, kind: Any = kind, option: int = option) -> None:
+                        mark_pair(s, kind, option)
+
+                    self._entry(pairs, shape.id, f"{title} {option + 1}", change)
 
     def _circle_menu(self, menu: QMenu, shape: Circle) -> None:
         add = menu.addMenu("Add")

@@ -15,10 +15,11 @@ from PySide6.QtWidgets import (
 from geostudio.model import constraints
 from geostudio.model.annotations import Note
 from geostudio.model.editing import flip, rotate
-from geostudio.model.shapes import Circle, Shape, Triangle
+from geostudio.model.shapes import AngleSetup, Circle, LineShape, ParallelSet, Shape, Triangle
 from geostudio.ui.circle_panel import CircleFields
 from geostudio.ui.editor import Editor
 from geostudio.ui.fields import check_box, combo_box, text_field
+from geostudio.ui.line_panel import AngleSetupFields, LineFields, ParallelFields
 from geostudio.ui.polygon_panel import PolygonFields
 
 NOT_TO_SCALE = "Not drawn to scale"
@@ -98,9 +99,15 @@ class PropertyPanel(QScrollArea):
     # A shape -------------------------------------------------------------------------
 
     def _shape_section(self, layout: QVBoxLayout, shape: Shape) -> None:
-        fields: CircleFields | PolygonFields
+        fields: CircleFields | PolygonFields | AngleSetupFields | ParallelFields | LineFields
         if isinstance(shape, Circle):
             fields = CircleFields(self.editor, shape)
+        elif isinstance(shape, AngleSetup):
+            fields = AngleSetupFields(self.editor, shape)
+        elif isinstance(shape, ParallelSet):
+            fields = ParallelFields(self.editor, shape)
+        elif isinstance(shape, LineShape):
+            fields = LineFields(self.editor, shape)
         else:
             fields = PolygonFields(self.editor, shape)
         title = QLabel(f"<b>{fields.title()}</b>")

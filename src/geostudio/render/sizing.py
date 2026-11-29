@@ -2,10 +2,17 @@
 
 import copy
 
+from geostudio.model.annotations import SideMark
 from geostudio.model.document import Diagram
 from geostudio.model.formatting import format_length
 from geostudio.model.geometry import Point, distance
-from geostudio.model.shapes import Circle, ElementKind
+from geostudio.model.shapes import (
+    AngleSetup,
+    Circle,
+    ElementKind,
+    LineShape,
+    ParallelSet,
+)
 from geostudio.render.style import EXAM, Style
 from geostudio.render.svg import DEFAULT_MARGIN, Rendering, render
 
@@ -25,6 +32,9 @@ def scaled(diagram: Diagram, factor: float) -> Diagram:
     for shape in result.shapes:
         if isinstance(shape, Circle):
             _scale_circle(shape, factor, separator)
+            continue
+        if isinstance(shape, AngleSetup | ParallelSet | LineShape):
+            _scale_straight(shape, factor, separator)
             continue
         for index, side in enumerate(shape.sides):
             if side.show_value and not side.label:
@@ -51,6 +61,31 @@ def _scale_circle(circle: Circle, factor: float, separator: str) -> None:
         element.length *= factor
     circle.middle = circle.middle * factor
     circle.radius *= factor
+
+
+def _written_out(mark: SideMark, length: float, separator: str) -> None:
+    if mark.show_value and not mark.label:
+        mark.label = format_length(length, separator)
+
+
+def _scale_straight(
+    shape: AngleSetup | ParallelSet | LineShape, factor: float, separator: str
+) -> None:
+    if isinstance(shape, AngleSetup):
+        shape.vertex = shape.vertex * factor
+        for ray in shape.rays:
+            _written_out(ray.mark, ray.length, separator)
+            ray.length *= factor
+    elif isinstance(shape, ParallelSet):
+        for index, mark in enumerate(shape.lines):
+            _written_out(mark, distance(*shape.line_ends(index)), separator)
+        shape.middle = shape.middle * factor
+        shape.length *= factor
+        shape.spacing *= factor
+        shape.overhang *= factor
+    else:
+        _written_out(shape.mark, distance(shape.start, shape.end), separator)
+        shape.start, shape.end = shape.start * factor, shape.end * factor
 
 
 def render_for_export(

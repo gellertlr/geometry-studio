@@ -2,16 +2,24 @@
 
 import math
 
-from geostudio.model.annotations import AngleStyle
+from geostudio.model.annotations import AngleMark, AngleStyle
 from geostudio.model.constraints import apply_kind
 from geostudio.model.geometry import Point, centroid, direction
+from geostudio.model.lines import TYPE_DEFAULTS, PairKind, mark_pair
 from geostudio.model.shapes import (
     ELEMENT_POINTS,
+    AngleSetup,
+    AngleSetupKind,
+    AngleType,
     Circle,
     CircleElement,
     ElementKind,
+    LineKind,
+    LineShape,
+    ParallelSet,
     QuadKind,
     Quadrilateral,
+    Ray,
     RegularPolygon,
     Triangle,
     TriangleKind,
@@ -161,3 +169,85 @@ def new_circle(shape_id: str, *kinds: ElementKind, used: set[str] | None = None)
         taken |= {mark.label for mark in element.points}
         circle.elements.append(element)
     return circle
+
+
+def _arc(label: str = "") -> AngleMark:
+    return AngleMark(style=AngleStyle.ARC, label=label)
+
+
+def new_angle(
+    shape_id: str, angle_type: AngleType = AngleType.ACUTE, used: set[str] | None = None
+) -> AngleSetup:
+    """A single angle ABC of the given type."""
+    first, vertex, second = next_letters(set(used or ()), 3)
+    rays = [Ray(0.0), Ray(TYPE_DEFAULTS[angle_type] % 360)]
+    rays[0].end.label, rays[1].end.label = first, second
+    mark = AngleMark(style=AngleStyle.RIGHT) if angle_type == AngleType.RIGHT else _arc()
+    setup = AngleSetup(
+        shape_id, AngleSetupKind.SINGLE, Point(0, 0), rays, [mark], angle_type=angle_type
+    )
+    setup.vertex_mark.label = vertex
+    return setup
+
+
+def new_angle_setup(
+    shape_id: str, kind: AngleSetupKind, used: set[str] | None = None
+) -> AngleSetup:
+    """Angles on a line, at a point, vertically opposite, or perpendicular lines."""
+    taken = set(used or ()) | {"O"}
+    headings: list[float]
+    if kind == AngleSetupKind.ON_LINE:
+        headings = [0, 60, 180]
+        marks = [_arc("x"), _arc("2x")]
+        ended = [0, 1, 2]
+    elif kind == AngleSetupKind.AT_POINT:
+        headings = [10, 130, 235]
+        marks = [_arc("x"), _arc("y"), _arc("z")]
+        ended = [0, 1, 2]
+    elif kind == AngleSetupKind.VERTICALLY_OPPOSITE:
+        headings = [25, 145, 205, 325]
+        marks = [AngleMark(), _arc("x"), AngleMark(), _arc("y")]
+        ended = [0, 1, 2, 3]
+    elif kind == AngleSetupKind.PERPENDICULAR:
+        headings = [0, 90, 180, 270]
+        marks = [AngleMark(style=AngleStyle.RIGHT), AngleMark(), AngleMark(), AngleMark()]
+        ended = [0, 1, 2, 3]
+    else:
+        raise ValueError("Use new_angle for a single angle.")
+    rays = [Ray(float(h)) for h in headings]
+    letters = next_letters(taken, len(ended))
+    if kind in (AngleSetupKind.VERTICALLY_OPPOSITE, AngleSetupKind.PERPENDICULAR):
+        # Name the lines AB and CD, not AC and BD.
+        letters = [letters[0], letters[2], letters[1], letters[3]]
+    for index, letter in zip(ended, letters, strict=True):
+        rays[index].end.label = letter
+    setup = AngleSetup(shape_id, kind, Point(0, 0), rays, marks)
+    setup.vertex_mark.label = "O"
+    return setup
+
+
+def new_parallels(
+    shape_id: str,
+    count: int = 2,
+    pair: PairKind | None = None,
+    used: set[str] | None = None,
+) -> ParallelSet:
+    """Parallel lines AB, CD (and EF) cut by a transversal, optionally with a marked pair."""
+    parallels = ParallelSet(shape_id, Point(0, 0), count=count)
+    letters = next_letters(set(used or ()), 2 * count + 2)
+    for mark, letter in zip(parallels.ends, letters, strict=True):
+        mark.label = letter
+    if pair is not None:
+        mark_pair(parallels, pair, 2 if pair == PairKind.CORRESPONDING else 0)
+    return parallels
+
+
+def new_line(
+    shape_id: str, kind: LineKind = LineKind.SEGMENT, used: set[str] | None = None
+) -> LineShape:
+    """A segment, ray or line with its two points lettered."""
+    line = LineShape(shape_id, kind, Point(0, 0), Point(50, 0))
+    for mark, letter in zip(line.ends, next_letters(set(used or ()), 2), strict=True):
+        mark.label = letter
+    line.ends[0].dot = line.ends[1].dot = True
+    return line

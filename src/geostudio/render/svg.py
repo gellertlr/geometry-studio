@@ -94,6 +94,13 @@ def _element(item: Primitive, style: Style, xy: Callable[[Point], str], area: Bo
         last = item.point_at(item.start + item.sweep)
         # Anticlockwise in the model is sweep-flag 0 once the y-axis is flipped.
         data = f"M {xy(first)} A {radius} {radius} 0 {large} 0 {xy(last)}"
+        if item.sweep >= 359.9:
+            # An arc cannot end where it starts, so a full turn is two half turns.
+            halfway = xy(item.point_at(item.start + 180))
+            data = (
+                f"M {xy(first)} A {radius} {radius} 0 0 0 {halfway} "
+                f"A {radius} {radius} 0 0 0 {xy(first)}"
+            )
         return f'<path d="{data}" fill="none" {_stroke(style, item.dash, True)}/>'
     if isinstance(item, Ring):
         x, y = xy(item.centre).split()

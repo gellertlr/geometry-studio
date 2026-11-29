@@ -14,13 +14,27 @@ from geostudio.model.annotations import (
 )
 from geostudio.model.document import Diagram
 from geostudio.model.factory import (
+    new_angle,
+    new_angle_setup,
     new_circle,
+    new_line,
+    new_parallels,
     new_quadrilateral,
     new_regular_polygon,
     new_triangle,
 )
 from geostudio.model.geometry import Point
-from geostudio.model.shapes import ElementKind, Polygon, QuadKind, TriangleKind
+from geostudio.model.lines import PairKind, pair_indices, set_transversal
+from geostudio.model.shapes import (
+    AngleSetupKind,
+    AngleType,
+    ElementKind,
+    LineKind,
+    Polygon,
+    QuadKind,
+    Shape,
+    TriangleKind,
+)
 
 
 def polygon(diagram: Diagram, shape_id: str = "shape1") -> Polygon:
@@ -162,7 +176,68 @@ def circle_features() -> Diagram:
     return Diagram([first, second, third, fourth])
 
 
+def parallels_alternate_angles() -> Diagram:
+    """Definition-of-done diagram 2."""
+    shape = new_parallels("shape1", pair=PairKind.ALTERNATE)
+    set_transversal(shape, 72)
+    first, second = pair_indices(PairKind.ALTERNATE, 0)
+    shape.angles[first].label = "72°"
+    shape.angles[second].label = "y"
+    return Diagram([shape])
+
+
+def three_parallels_corresponding() -> Diagram:
+    """Three lines, rotated, with corresponding angles and a co-interior set beside it."""
+    first = new_parallels("shape1", count=3, pair=PairKind.CORRESPONDING)
+    first.rotation = 15
+    first.transversal = 115
+    first.crossings[0].label = "P"
+    second = new_parallels("shape2", pair=PairKind.CO_INTERIOR)
+    second.middle = Point(115, 0)
+    second.show_values = True
+    return Diagram([first, second])
+
+
+def single_angles() -> Diagram:
+    """One of every single angle type."""
+    shapes: list[Shape] = []
+    for number, angle_type in enumerate(AngleType):
+        angle = new_angle(f"shape{number + 1}", angle_type)
+        angle.vertex = Point(number * 80.0, 0)
+        angle.angles[0].label = "x" if angle_type != AngleType.RIGHT else ""
+        shapes.append(angle)
+    return Diagram(shapes)
+
+
+def angle_arrangements() -> Diagram:
+    """On a line, at a point, vertically opposite and perpendicular."""
+    shapes: list[Shape] = []
+    kinds = [k for k in AngleSetupKind if k != AngleSetupKind.SINGLE]
+    for number, kind in enumerate(kinds):
+        setup = new_angle_setup(f"shape{number + 1}", kind)
+        setup.vertex = Point(number * 90.0, 0)
+        shapes.append(setup)
+    return Diagram(shapes)
+
+
+def straight_lines() -> Diagram:
+    """Segment with its length, a ray, and a line with arrows."""
+    segment = new_line("shape1", LineKind.SEGMENT)
+    segment.mark.show_value = True
+    ray = new_line("shape2", LineKind.RAY, {"A", "B"})
+    ray.start, ray.end = Point(0, -18), Point(50, -10)
+    line = new_line("shape3", LineKind.LINE, {"A", "B", "C", "D"})
+    line.start, line.end = Point(0, -32), Point(50, -32)
+    line.mark.arrows = 2
+    return Diagram([segment, ray, line])
+
+
 SAMPLES: dict[str, Callable[[], Diagram]] = {
+    "parallels_alternate_angles": parallels_alternate_angles,
+    "three_parallels_corresponding": three_parallels_corresponding,
+    "single_angles": single_angles,
+    "angle_arrangements": angle_arrangements,
+    "straight_lines": straight_lines,
     "circle_with_tangent": circle_with_tangent,
     "rectangle_with_diagonals": rectangle_with_diagonals,
     "quadrilaterals": quadrilaterals,
