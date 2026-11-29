@@ -1,6 +1,7 @@
 """Drive the editor the way a user would, with a headless Qt."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt
@@ -8,11 +9,13 @@ from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLineEdit, QSpinBox
 
 from geostudio.app import create_application
+from geostudio.io.export import ExportOptions, Format
 from geostudio.model.annotations import ConstructionKind
 from geostudio.model.geometry import Point, distance
 from geostudio.model.shapes import Triangle, TriangleKind
 from geostudio.render.primitives import Text
 from geostudio.ui.canvas import Target
+from geostudio.ui.export_dialog import ExportDialog
 from geostudio.ui.main_window import MainWindow
 
 
@@ -243,3 +246,25 @@ def test_late_commit_changes_the_shape_the_field_belonged_to(window: MainWindow)
     first, second = window.editor.diagram.shapes
     assert first.vertices[0].label == "P"
     assert second.vertices[0].label == "D"
+
+
+def test_copy_picture_and_export_from_the_window(window: MainWindow, tmp_path: Path) -> None:
+    window.copy_action.trigger()
+    assert "nothing" in window.statusBar().currentMessage()
+    add(window, TriangleKind.SCALENE)
+    window.copy_action.trigger()
+    assert QApplication.clipboard().mimeData().hasImage()
+    window.export_to(tmp_path / "out.png")
+    assert (tmp_path / "out.png").stat().st_size > 1000
+
+
+def test_export_dialog_returns_the_chosen_options(window: MainWindow) -> None:
+    dialog = ExportDialog(ExportOptions(), "shape1", window)
+    assert dialog.options() == ExportOptions()
+    dialog.format.setCurrentIndex(2)
+    assert not dialog.dpi.isEnabled()
+    dialog.fixed_width.setChecked(True)
+    dialog.width_mm.setValue(90)
+    dialog.selection_only.setChecked(True)
+    chosen = dialog.options()
+    assert (chosen.format, chosen.width, chosen.shape_id) == (Format.PDF, 90, "shape1")

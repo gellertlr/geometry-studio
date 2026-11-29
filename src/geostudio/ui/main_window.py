@@ -1,12 +1,26 @@
 """The application's main window."""
 
 from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
 
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QSplitter, QToolBar, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QMainWindow,
+    QMessageBox,
+    QSplitter,
+    QToolBar,
+    QWidget,
+)
 
+from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.ui.canvas import Canvas
 from geostudio.ui.editor import Editor
+from geostudio.ui.export_dialog import ExportDialog
 from geostudio.ui.property_panel import PropertyPanel
 from geostudio.ui.shape_gallery import ShapeGallery
 
@@ -52,6 +66,12 @@ class MainWindow(QMainWindow):
         self._action("Zoom in", lambda: self.canvas.zoom(1.25), [QKeySequence("Ctrl++")])
         self._action("Zoom out", lambda: self.canvas.zoom(0.8), [QKeySequence("Ctrl+-")])
         self._action("Fit", self.canvas.fit, [QKeySequence("Ctrl+0")])
+        self.toolbar.addSeparator()
+        self.export_options = ExportOptions()
+        # A focused text field takes Ctrl+C for itself, so this only copies the picture
+        # when no text is being edited.
+        self.copy_action = self._action("Copy picture", self.copy_picture, [QKeySequence("Ctrl+C")])
+        self.export_action = self._action("Export…", self.export_dialog, [QKeySequence("Ctrl+E")])
 
         self.editor.changed.connect(self._update_actions)
         self.editor.selection_changed.connect(self._update_actions)
@@ -77,3 +97,48 @@ class MainWindow(QMainWindow):
         self.undo_action.setEnabled(self.editor.history.can_undo)
         self.redo_action.setEnabled(self.editor.history.can_redo)
         self.delete_action.setEnabled(self.editor.selected is not None)
+
+    def copy_picture(self) -> None:
+        """Put the whole diagram on the clipboard as an image, on white."""
+        options = replace(self.export_options, shape_id=None, transparent=False)
+        try:
+            data = clipboard_data(self.editor.diagram, options, self.editor.style)
+        except ValueError as error:
+            self.statusBar().showMessage(str(error), 8000)
+            return
+        QApplication.clipboard().setMimeData(data)
+        self.statusBar().showMessage(
+            f"Copied at {options.dpi} DPI. Paste into your document.", 8000
+        )
+
+    def export_dialog(self) -> None:
+        """Ask for the options and a file name, then export."""
+        selected = self.editor.selected
+        dialog = ExportDialog(self.export_options, selected.id if selected else None, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.export_options = dialog.options()
+        suffix = self.export_options.format.value
+        name, _ = QFileDialog.getSaveFileName(
+            self, "Export", f"diagram.{suffix}", f"{suffix.upper()} files (*.{suffix})"
+        )
+        if name:
+            path = Path(name)
+            if path.suffix.lower() != f".{suffix}":
+                path = path.with_name(f"{path.name}.{suffix}")
+                if path.exists() and not self._confirm_overwrite(path):
+                    return
+            self.export_to(path)
+
+    def _confirm_overwrite(self, path: Path) -> bool:
+        answer = QMessageBox.question(self, "Export", f"{path.name} already exists. Replace it?")
+        return answer == QMessageBox.StandardButton.Yes
+
+    def export_to(self, path: Path) -> None:
+        """Export with the current options, reporting any problem."""
+        try:
+            export(self.editor.diagram, path, self.export_options, self.editor.style)
+        except (ValueError, OSError, RuntimeError) as error:
+            QMessageBox.warning(self, "Export failed", str(error))
+            return
+        self.statusBar().showMessage(f"Saved {path}", 8000)

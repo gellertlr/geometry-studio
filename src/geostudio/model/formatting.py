@@ -13,6 +13,11 @@ def format_number(value: float, decimals: int = 1, separator: str = DEFAULT_SEPA
     return text.replace(".", separator)
 
 
+def format_length(millimetres: float, separator: str = DEFAULT_SEPARATOR) -> str:
+    """A measured length as it is written on a diagram, in centimetres."""
+    return f"{format_number(millimetres / 10, 1, separator)} cm"
+
+
 def parse_number(text: str) -> float:
     """Read a number written with either a decimal comma or a decimal point."""
     return float(text.strip().replace(",", "."))

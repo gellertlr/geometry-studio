@@ -10,7 +10,7 @@ from geostudio.model.annotations import (
     SideMark,
 )
 from geostudio.model.document import Diagram
-from geostudio.model.formatting import format_number
+from geostudio.model.formatting import format_length, format_number
 from geostudio.model.geometry import (
     Point,
     centroid,
@@ -162,7 +162,7 @@ def _side_marks(b: _Builder, shape: Triangle, index: int, mark: SideMark) -> Non
 
     label = mark.label
     if not label and mark.show_value:
-        label = f"{format_number(shape.side_length(index) / 10, 1, b.separator)} cm"
+        label = format_length(shape.side_length(index), b.separator)
     if not label:
         return
     text = b.maths_text(label)

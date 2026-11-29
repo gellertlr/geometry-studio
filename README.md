@@ -3,7 +3,8 @@
 A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
 Grade 7-9 maths question papers (South African CAPS).
 
-**Status:** early development. Milestones 1 to 3 of 9 are done.
+**Status:** early development. Milestones 1 to 4 of 9 are done: triangles can be drawn,
+edited and exported.
 The full specification is in [SPEC.md](SPEC.md).
 
 ## Install
@@ -44,8 +45,9 @@ Standalone builds arrive in milestone 9.
 - SVG output with text drawn as outlines, so it looks the same on every computer.
 - Editor: shape gallery, drag vertices, labels and whole shapes, rotate, flip, typed side lengths
   and angles (decimal comma), right-click markings, unlimited undo and redo, grid, zoom and pan.
-
-Export arrives in milestone 4.
+- Export to PNG (150, 300 or 600 DPI, white or transparent), SVG and vector PDF, or copy the
+  picture to the clipboard. Exports are cropped with an adjustable margin and can have a fixed
+  width or hold only the selected shape.
 
 ## Using the editor
 
@@ -59,6 +61,8 @@ Export arrives in milestone 4.
 | Nudge | Arrow keys (1 mm; with Shift 0,2 mm) |
 | Zoom and pan | Mouse wheel; drag empty space or drag with the middle button |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
+| Copy as a picture | Ctrl+C |
+| Export to a file | Ctrl+E |
 
 ## Licence
 

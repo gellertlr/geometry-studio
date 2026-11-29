@@ -29,21 +29,33 @@ def _number(value: float, places: int = 3) -> str:
     return "0" if text in ("-0", "") else text
 
 
-def render(diagram: Diagram, style: Style = EXAM, margin: float = DEFAULT_MARGIN) -> Rendering:
-    """Render a diagram, cropped to its content plus `margin` mm."""
+def render(
+    diagram: Diagram,
+    style: Style = EXAM,
+    margin: float = DEFAULT_MARGIN,
+    width: float | None = None,
+) -> Rendering:
+    """Render a diagram, cropped to its content plus `margin` mm.
+
+    A `width` centres the content in a picture exactly that many mm wide.
+    """
     items = layout(diagram, style)
     inner = bounds_of(items, style.line_width)
     area = Bounds(
         inner.left - margin, inner.bottom - margin, inner.right + margin, inner.top + margin
     )
 
+    if width is not None:
+        spare = (width - area.width) / 2
+        area = Bounds(area.left - spare, area.bottom, area.right + spare, area.top)
+
     def xy(p: Point) -> str:
         return f"{_number(p.x - area.left)} {_number(area.top - p.y)}"
 
-    width, height = _number(area.width), _number(area.height)
+    across, down = _number(area.width), _number(area.height)
     lines = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" '
-        f'viewBox="0 0 {width} {height}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{across}mm" height="{down}mm" '
+        f'viewBox="0 0 {across} {down}">'
     ]
     for item in items:
         lines.append(_element(item, style, xy, area))
