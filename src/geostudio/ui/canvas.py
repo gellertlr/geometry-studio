@@ -23,7 +23,7 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QLineEdit, QMenu, QWidget
 
 from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.commands import ReplaceShape
@@ -156,6 +156,9 @@ class Canvas(QWidget):
         self.setMinimumSize(300, 300)
         editor.changed.connect(self.refresh)
         editor.selection_changed.connect(self.update)
+        editor.selection_changed.connect(self.place_overlays)
+        self._welcome: QWidget | None = None
+        self._bar: QWidget | None = None
         self.refresh()
 
     # Coordinates -------------------------------------------------------------------
@@ -188,6 +191,46 @@ class Canvas(QWidget):
         self._rendering = render(self._shown_diagram(), self.editor.style)
         self._svg.load(QByteArray(self._rendering.svg.encode()))
         self.update()
+        self.place_overlays()
+
+    def attach_overlays(self, welcome: QWidget, bar: QWidget) -> None:
+        """Widgets drawn over the canvas: the start card and the bar under a selected shape."""
+        self._welcome, self._bar = welcome, bar
+        welcome.setParent(self)
+        bar.setParent(self)
+        self.place_overlays()
+
+    def place_overlays(self) -> None:
+        """Show the start card on an empty canvas, and the bar under the selected shape."""
+        diagram = self.editor.diagram
+        if self._welcome is not None:
+            empty = not diagram.shapes and not diagram.notes
+            self._welcome.setVisible(empty)
+            self._welcome.move(
+                (self.width() - self._welcome.width()) // 2,
+                max(10, (self.height() - self._welcome.height()) // 2),
+            )
+        if self._bar is None:
+            return
+        shape = self._selected_shape()
+        if shape is None or self._drag is not None:
+            self._bar.hide()
+            return
+        if isinstance(shape, Circle):
+            middle = self.to_screen(shape.middle)
+            bottom, centre_x = middle.y() + shape.radius * self.scale, middle.x()
+        else:
+            points = [self.to_screen(p) for p in handles(shape)]
+            bottom = max(p.y() for p in points)
+            centre_x = sum(p.x() for p in points) / len(points)
+        # Clear of the vertex letters below the shape.
+        style = self.editor.style
+        gap = 14 + (style.font_size + 2 * style.label_gap) * self.scale
+        x = min(max(8, centre_x - self._bar.width() / 2), self.width() - self._bar.width() - 8)
+        y = min(bottom + gap, self.height() - self._bar.height() - 8)
+        self._bar.move(int(x), int(y))
+        self._bar.show()
+        self._bar.raise_()
 
     def fit(self) -> None:
         """Zoom and centre so the whole diagram is visible."""
@@ -200,6 +243,7 @@ class Canvas(QWidget):
             self.scale = max(1.0, min(fit, 14.0))
             self.centre = Point((area.left + area.right) / 2, (area.bottom + area.top) / 2)
         self.update()
+        self.place_overlays()
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -345,6 +389,48 @@ class Canvas(QWidget):
         self._drag_start = self.to_model(position)
         self._original = copy.deepcopy(self.editor.diagram.shape(target.shape_id))
 
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """Double-click a label to retype it on the spot."""
+        target = self.target_at(event.position())
+        if target is not None and target.part == "label":
+            self.edit_label(target)
+
+    def edit_label(self, target: Target) -> QLineEdit | None:
+        """Show a small text box over a label; Enter or clicking away keeps what was typed."""
+        assert self._rendering is not None
+        key = f"{target.shape_id}/{target.key}/{target.index}"
+        text = next(
+            (i for i in self._rendering.items if isinstance(i, Text) and i.key == key), None
+        )
+        if text is None:
+            return None
+        shape = self.editor.diagram.shape(target.shape_id)
+        mark = label_mark(shape, target.key, target.index)
+        box = QLineEdit(mark.label, self)
+        box.setObjectName("label_editor")
+        box.setFixedWidth(130)
+        at = self.to_screen(text.centre)
+        box.move(int(at.x() - 65), int(at.y() - box.sizeHint().height() / 2))
+        box.setPlaceholderText("type a label")
+
+        def commit() -> None:
+            if box.parent() is None:
+                return
+            value = box.text()
+            box.setParent(None)
+            box.deleteLater()
+            if value != mark.label:
+                part, index = target.key, target.index
+                self.editor.edit(
+                    lambda s: setattr(label_mark(s, part, index), "label", value), target.shape_id
+                )
+
+        box.editingFinished.connect(commit)
+        box.show()
+        box.setFocus()
+        box.selectAll()
+        return box
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         position = event.position()
         if self._pan_from is not None:
@@ -352,10 +438,13 @@ class Canvas(QWidget):
             self.centre = self.centre + Point(-moved.x() / self.scale, moved.y() / self.scale)
             self._pan_from = position
             self.update()
+            self.place_overlays()
             return
         if self._drag is None or self._original is None:
             return
         self._shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if self._bar is not None:
+            self._bar.hide()
         self._preview = self._dragged(self._drag, self._original, self.to_model(position))
         self.refresh()
 
@@ -397,6 +486,7 @@ class Canvas(QWidget):
             self.editor.history.push(ReplaceShape(original, preview))
         else:
             self.refresh()
+        self.place_overlays()
 
     # Zoom, keys and menus ----------------------------------------------------------
 
@@ -410,9 +500,11 @@ class Canvas(QWidget):
         self.scale = max(1.0, min(self.scale * factor, 60.0))
         self.centre = self.centre + (before - self.to_model(anchor))
         self.update()
+        self.place_overlays()
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         self.update()
+        self.place_overlays()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         arrows = {

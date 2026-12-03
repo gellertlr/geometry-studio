@@ -6,7 +6,16 @@ from functools import partial
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QAbstractItemView, QListView, QListWidget, QListWidgetItem, QWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QLabel,
+    QLineEdit,
+    QListView,
+    QListWidget,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from geostudio.model.document import Diagram, point_marks
 from geostudio.model.factory import (
@@ -185,3 +194,45 @@ class ShapeGallery(QListWidget):
         key = item.data(Qt.ItemDataRole.UserRole)
         if key:
             self.editor.add_shape(self._makers[key])
+
+    def filter(self, text: str) -> None:
+        """Show only the shapes whose name contains `text`, with headings that still have any."""
+        words = text.lower().split()
+        heading: QListWidgetItem | None = None
+        shown_under_heading = False
+        for row in range(self.count()):
+            item = self.item(row)
+            if not item.data(Qt.ItemDataRole.UserRole):  # a group heading
+                if heading is not None:
+                    heading.setHidden(not shown_under_heading and bool(words))
+                heading, shown_under_heading = item, False
+                continue
+            haystack = f"{item.text()} {item.data(Qt.ItemDataRole.UserRole)}".lower()
+            visible = all(word in haystack for word in words)
+            item.setHidden(not visible)
+            shown_under_heading = shown_under_heading or visible
+        if heading is not None:
+            heading.setHidden(not shown_under_heading and bool(words))
+
+
+class GalleryPanel(QWidget):
+    """The shape list with a title and a search box above it."""
+
+    def __init__(self, gallery: ShapeGallery, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedWidth(gallery.width() or 250)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        top = QWidget()
+        top_layout = QVBoxLayout(top)
+        top_layout.setContentsMargins(14, 14, 14, 10)
+        title = QLabel("<span style='font-size:13pt; font-weight:600'>Add a shape</span>")
+        top_layout.addWidget(title)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search, e.g. parallel")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(gallery.filter)
+        top_layout.addWidget(self.search)
+        layout.addWidget(top)
+        layout.addWidget(gallery, 1)

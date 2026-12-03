@@ -68,7 +68,7 @@ Standalone builds arrive in milestone 9.
 | Add a shape | Click it in the list on the left |
 | Reshape | Drag a square handle at a vertex |
 | Move or rotate | Drag inside the shape, or drag the round handle above it |
-| Move a label | Drag the label |
+| Move a label | Drag the label; double-click it to retype it |
 | Markings | Right-click a corner or side, or use the panel on the right |
 | Snap | Dragged points snap to other objects' vertices, midpoints and lines; toolbar adds a grid (1 or 5 mm) and a rotation step (1, 5 or 15°). Hold Shift to skip |
 | Duplicate | Ctrl+D copies the selected shape (letters become A', B', C') |
@@ -79,8 +79,8 @@ Standalone builds arrive in milestone 9.
 | Warnings | A label that disagrees with the drawing, angles that do not add up, or an impossible triangle show a warning in the panel with a fix (*Redraw to match* or *Add "Not drawn to scale"*) |
 | Style | Toolbar: Exam, Bold or Colour; *Customise* adjusts widths, colours and sizes; *Save style* keeps your own preset |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
-| Copy as a picture | Ctrl+C |
-| Export to a file | Ctrl+E |
+| Copy into Word | *Copy for Word* (Ctrl+C), then paste |
+| Save as a picture file | *Save picture* (Ctrl+E): PNG, SVG or PDF |
 
 ## Licence
 

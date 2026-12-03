@@ -25,4 +25,8 @@
   one-click fixes.
 - Bold and Colour style presets, a style dialog and user-saved presets.
 - Ten ready-made templates under File > New from template.
+- Redesigned front end: modern theme with drawn icons, a plain-language toolbar (Copy for Word,
+  Save picture, Settings), a start card with examples on an empty canvas, a bar under the
+  selected shape (copy, flip, turn, delete), shape search, double-click to retype a label,
+  shorter panel tab names and a live tip in the status bar.
 - Angle labels sit slightly further from their arcs.

@@ -2,38 +2,49 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QSize, QStandardPaths, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
     QFileDialog,
+    QFormLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
+    QPushButton,
+    QSizePolicy,
     QSplitter,
     QToolBar,
+    QToolButton,
     QWidget,
+    QWidgetAction,
 )
 
 from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
 from geostudio.model.document import Diagram
+from geostudio.model.editing import flip, rotate
 from geostudio.model.snapping import SnapSettings
 from geostudio.model.templates import TEMPLATES
 from geostudio.render.style import PRESETS, Style
 from geostudio.ui.canvas import Canvas
 from geostudio.ui.editor import Editor
 from geostudio.ui.export_dialog import ExportDialog
+from geostudio.ui.icons import icon
 from geostudio.ui.property_panel import PropertyPanel
-from geostudio.ui.shape_gallery import ShapeGallery
+from geostudio.ui.shape_bar import ShapeBar
+from geostudio.ui.shape_gallery import GalleryPanel, ShapeGallery
 from geostudio.ui.style_dialog import StyleDialog
+from geostudio.ui.welcome import WelcomeCard
 
 
 class MainWindow(QMainWindow):
@@ -51,6 +62,7 @@ class MainWindow(QMainWindow):
         self.resize(1300, 720)
         self.editor = Editor(self)
         self.gallery = ShapeGallery(self.editor)
+        self.gallery_panel = GalleryPanel(self.gallery)
         self.canvas = Canvas(self.editor)
         self.panel = PropertyPanel(self.editor)
 
@@ -62,40 +74,57 @@ class MainWindow(QMainWindow):
         central = QWidget()
         layout = QHBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.gallery)
+        layout.addWidget(self.gallery_panel)
         layout.addWidget(splitter, 1)
         self.setCentralWidget(central)
 
         self.toolbar = QToolBar("Main")
         self.toolbar.setMovable(False)
+        self.toolbar.setIconSize(QSize(22, 22))
+        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.addToolBar(self.toolbar)
-        self.new_action = self._action("New", self.new_diagram, [QKeySequence("Ctrl+N")])
-        self.open_action = self._action("Open…", self.open_dialog, [QKeySequence("Ctrl+O")])
-        self.save_action = self._action("Save", self.save, [QKeySequence("Ctrl+S")])
+        self.new_action = self._action("New", self.new_diagram, [QKeySequence("Ctrl+N")], "new")
+        self.open_action = self._action("Open", self.open_dialog, [QKeySequence("Ctrl+O")], "open")
+        self.save_action = self._action("Save", self.save, [QKeySequence("Ctrl+S")], "save")
         self.save_as_action = self._action(
             "Save as…", self.save_as, [QKeySequence("Ctrl+Shift+S")], on_toolbar=False
         )
         self.toolbar.addSeparator()
         history = self.editor.history
-        self.undo_action = self._action("Undo", history.undo, [QKeySequence("Ctrl+Z")])
+        self.undo_action = self._action("Undo", history.undo, [QKeySequence("Ctrl+Z")], "undo")
         self.redo_action = self._action(
-            "Redo", history.redo, [QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")]
+            "Redo", history.redo, [QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")], "redo"
         )
-        self.delete_action = self._action(
-            "Delete", self.editor.delete_selected, [QKeySequence("Delete")]
-        )
-        self.duplicate_action = self._action("Duplicate", self._duplicate, [QKeySequence("Ctrl+D")])
         self.toolbar.addSeparator()
+        self.export_options = ExportOptions()
+        # A focused text field takes Ctrl+C for itself, so this only copies the picture
+        # when no text is being edited.
+        self.copy_action = self._action(
+            "Copy for Word", self.copy_picture, [QKeySequence("Ctrl+C")], "copy"
+        )
+        self.copy_action.setToolTip("Copy the diagram, then paste it into Word (Ctrl+C)")
+        self.export_action = self._action(
+            "Save picture", self.export_dialog, [QKeySequence("Ctrl+E")], "export"
+        )
+        self.export_action.setToolTip("Save the diagram as a picture file (Ctrl+E)")
+
+        # Actions without a toolbar button: they live on the shape's own bar and in menus.
+        self.delete_action = self._action(
+            "Delete", self.editor.delete_selected, [QKeySequence("Delete")], on_toolbar=False
+        )
+        self.duplicate_action = self._action(
+            "Duplicate", self._duplicate, [QKeySequence("Ctrl+D")], on_toolbar=False
+        )
         self.grid_action = self._action(
-            "Grid", self._toggle_grid, [QKeySequence("Ctrl+G")], on_toolbar=False
+            "Show grid", self._toggle_grid, [QKeySequence("Ctrl+G")], on_toolbar=False
         )
         self.grid_action.setCheckable(True)
-        self.snap_action = self._action("Snap to objects", self._set_snap, [QKeySequence("Ctrl+B")])
+        self.snap_action = self._action(
+            "Stick to other shapes", self._set_snap, [QKeySequence("Ctrl+B")], on_toolbar=False
+        )
         self.snap_action.setCheckable(True)
         self.snap_action.setChecked(True)
-        self.snap_action.setToolTip("Snap to other objects' points and lines (hold Shift to skip)")
-        self.grid_snap = self._choice("Snap grid", [("Off", 0.0), ("1 mm", 1.0), ("5 mm", 5.0)])
-        self.angle_snap = self._choice("Angle", [("1°", 1), ("5°", 5), ("15°", 15)])
+        self.snap_action.setToolTip("Corners jump onto other shapes' points and lines (Ctrl+B)")
         self.zoom_in = self._action(
             "Zoom in", lambda: self.canvas.zoom(1.25), [QKeySequence("Ctrl++")], on_toolbar=False
         )
@@ -105,50 +134,106 @@ class MainWindow(QMainWindow):
         self.fit_action = self._action(
             "Fit", self.canvas.fit, [QKeySequence("Ctrl+0")], on_toolbar=False
         )
-        self.toolbar.addSeparator()
+        self.grid_snap = self._choice([("Off", 0.0), ("1 mm", 1.0), ("5 mm", 5.0)])
+        self.angle_snap = self._choice([("1°", 1), ("5°", 5), ("15°", 15)])
         self.style_box = QComboBox()
-        self.style_box.setToolTip("Drawing style")
-        self.toolbar.addWidget(QLabel(" Style: "))
-        self.toolbar.addWidget(self.style_box)
-        self._style_action("Customise…", self.customise_style)
-        self._style_action("Save style…", self.save_preset)
+        self.style_box.setToolTip("How the diagram is drawn")
         self._fill_styles()
         self.style_box.activated.connect(lambda _=0: self._choose_style())
-        self.toolbar.addSeparator()
-        self.export_options = ExportOptions()
-        # A focused text field takes Ctrl+C for itself, so this only copies the picture
-        # when no text is being edited.
-        self.copy_action = self._action("Copy picture", self.copy_picture, [QKeySequence("Ctrl+C")])
-        self.export_action = self._action("Export…", self.export_dialog, [QKeySequence("Ctrl+E")])
+
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.toolbar.addWidget(spacer)
+        self.toolbar.addWidget(self._settings_button())
 
         self._build_menus()
+        examples: list[tuple[str, Callable[[], object]]] = [
+            (label, partial(self.new_from_template, TEMPLATES[name]))
+            for label, name in (
+                ("Isosceles triangle: find x", "Find x: isosceles triangle"),
+                ("Right triangle with altitude", "Right-angled triangle with altitude"),
+                ("Parallel lines", "Parallel lines: alternate angles"),
+                ("Circle with tangent", "Circle with tangent"),
+                ("Rectangle with diagonals", "Rectangle with diagonals"),
+                ("Exterior angle", "Exterior angle of a triangle"),
+            )
+        ]
+        self.welcome = WelcomeCard(examples, self.open_dialog)
+        self.shape_bar = ShapeBar(
+            self._duplicate,
+            lambda: self.editor.edit(lambda s: flip(s, True)),
+            lambda: self.editor.edit(lambda s: rotate(s, 15)),
+            self.editor.delete_selected,
+        )
+        self.canvas.attach_overlays(self.welcome, self.shape_bar)
         self.warning_label = QLabel()
         self.statusBar().addPermanentWidget(self.warning_label)
         self.editor.changed.connect(self._update_actions)
         self.editor.selection_changed.connect(self._update_actions)
         self.editor.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self._update_actions()
-        self.statusBar().showMessage("Click a shape on the left to add it.")
+        self.hint_label = QLabel()
+        self.statusBar().addWidget(self.hint_label, 1)
+        self.editor.selection_changed.connect(self._update_hint)
+        self.editor.changed.connect(self._update_hint)
+        self._update_hint()
 
     def _action(
         self,
         title: str,
         slot: Callable[[], object],
         shortcuts: list[QKeySequence],
+        icon_name: str = "",
         on_toolbar: bool = True,
     ) -> QAction:
         action = QAction(title, self)
+        if icon_name:
+            action.setIcon(icon(icon_name))
         action.setShortcuts(shortcuts)
         action.setToolTip(f"{title} ({shortcuts[0].toString()})")
         action.triggered.connect(lambda _=False: slot())
         if on_toolbar:
             self.toolbar.addAction(action)
+        else:
+            self.addAction(action)  # keeps its shortcut working
         return action
 
-    def _style_action(self, title: str, slot: Callable[[], None]) -> None:
-        action = QAction(title, self)
-        action.triggered.connect(lambda _=False: slot())
-        self.toolbar.addAction(action)
+    def _settings_button(self) -> QToolButton:
+        """A "Settings" button whose pop-up holds snapping, grid and style choices."""
+        panel = QWidget()
+        form = QFormLayout(panel)
+        form.setContentsMargins(12, 10, 12, 10)
+        form.addRow("Snap to grid", self.grid_snap)
+        form.addRow("Turn in steps of", self.angle_snap)
+        form.addRow("Look", self.style_box)
+        buttons = QHBoxLayout()
+        customise = QPushButton("Customise…")
+        customise.clicked.connect(lambda _=False: self.customise_style())
+        keep = QPushButton("Keep this look…")
+        keep.clicked.connect(lambda _=False: self.save_preset())
+        buttons.addWidget(customise)
+        buttons.addWidget(keep)
+        form.addRow(buttons)
+        hint = QLabel("Hold Shift while dragging to switch snapping off.")
+        hint.setObjectName("hint")
+        form.addRow(hint)
+
+        menu = QMenu(self)
+        menu.addAction(self.snap_action)
+        menu.addAction(self.grid_action)
+        menu.addSeparator()
+        holder = QWidgetAction(menu)
+        holder.setDefaultWidget(panel)
+        menu.addAction(holder)
+        button = QToolButton()
+        button.setText("Settings")
+        button.setIcon(icon("settings"))
+        button.setIconSize(QSize(22, 22))
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        button.setMenu(menu)
+        button.setToolTip("Snapping, grid and look of the diagram")
+        return button
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
@@ -311,15 +396,12 @@ class MainWindow(QMainWindow):
     def _duplicate(self) -> None:
         self.editor.duplicate_selected()
 
-    def _choice(self, title: str, options: list[tuple[str, float]]) -> QComboBox:
-        """A labelled drop-down on the toolbar whose data are the values."""
+    def _choice(self, options: list[tuple[str, float]]) -> QComboBox:
+        """A drop-down whose item data are the values."""
         box = QComboBox()
         for text, value in options:
             box.addItem(text, value)
-        box.setToolTip(f"{title} (hold Shift while dragging to skip snapping)")
         box.currentIndexChanged.connect(lambda _=0: self._set_snap())
-        self.toolbar.addWidget(QLabel(f" {title}: "))
-        self.toolbar.addWidget(box)
         return box
 
     def _set_snap(self) -> None:
@@ -332,6 +414,17 @@ class MainWindow(QMainWindow):
     def _toggle_grid(self) -> None:
         self.canvas.show_grid = self.grid_action.isChecked()
         self.canvas.update()
+
+    def _update_hint(self) -> None:
+        """A plain-language tip for what the user can do now."""
+        if self.editor.selected is None:
+            text = "Click a shape in the list on the left to add it to your diagram."
+        else:
+            text = (
+                "Drag a blue square to reshape. Drag the shape to move it. "
+                "Right-click a corner or side to add marks. Drag a letter to move it."
+            )
+        self.hint_label.setText(text)
 
     def _update_actions(self) -> None:
         name = self.editor.path.name if self.editor.path else "Untitled"

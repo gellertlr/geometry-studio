@@ -117,11 +117,11 @@ class PolygonFields(ShapeFields):
     def tabs(self) -> list[tuple[str, Any]]:
         """(title, builder) pairs."""
         return [
-            ("Shape", self.shape_tab),
-            ("Vertices", self.vertex_tab),
+            ("Size", self.shape_tab),
+            ("Corners", self.vertex_tab),
             ("Angles", self.angle_tab),
             ("Sides", self.side_tab),
-            ("Extras", self.extras_tab),
+            ("More", self.extras_tab),
         ]
 
     def _side_name(self, index: int) -> str:
