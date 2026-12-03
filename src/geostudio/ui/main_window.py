@@ -7,9 +7,11 @@ from pathlib import Path
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QSplitter,
@@ -18,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from geostudio.io.export import ExportOptions, clipboard_data, export
+from geostudio.model.snapping import SnapSettings
 from geostudio.ui.canvas import Canvas
 from geostudio.ui.editor import Editor
 from geostudio.ui.export_dialog import ExportDialog
@@ -60,9 +63,16 @@ class MainWindow(QMainWindow):
         self.delete_action = self._action(
             "Delete", self.editor.delete_selected, [QKeySequence("Delete")]
         )
+        self.duplicate_action = self._action("Duplicate", self._duplicate, [QKeySequence("Ctrl+D")])
         self.toolbar.addSeparator()
         self.grid_action = self._action("Grid", self._toggle_grid, [QKeySequence("Ctrl+G")])
         self.grid_action.setCheckable(True)
+        self.snap_action = self._action("Snap to objects", self._set_snap, [QKeySequence("Ctrl+B")])
+        self.snap_action.setCheckable(True)
+        self.snap_action.setChecked(True)
+        self.snap_action.setToolTip("Snap to other objects' points and lines (hold Shift to skip)")
+        self.grid_snap = self._choice("Snap grid", [("Off", 0.0), ("1 mm", 1.0), ("5 mm", 5.0)])
+        self.angle_snap = self._choice("Angle", [("1°", 1), ("5°", 5), ("15°", 15)])
         self._action("Zoom in", lambda: self.canvas.zoom(1.25), [QKeySequence("Ctrl++")])
         self._action("Zoom out", lambda: self.canvas.zoom(0.8), [QKeySequence("Ctrl+-")])
         self._action("Fit", self.canvas.fit, [QKeySequence("Ctrl+0")])
@@ -89,6 +99,27 @@ class MainWindow(QMainWindow):
         self.toolbar.addAction(action)
         return action
 
+    def _duplicate(self) -> None:
+        self.editor.duplicate_selected()
+
+    def _choice(self, title: str, options: list[tuple[str, float]]) -> QComboBox:
+        """A labelled drop-down on the toolbar whose data are the values."""
+        box = QComboBox()
+        for text, value in options:
+            box.addItem(text, value)
+        box.setToolTip(f"{title} (hold Shift while dragging to skip snapping)")
+        box.currentIndexChanged.connect(lambda _=0: self._set_snap())
+        self.toolbar.addWidget(QLabel(f" {title}: "))
+        self.toolbar.addWidget(box)
+        return box
+
+    def _set_snap(self) -> None:
+        self.canvas.snap = SnapSettings(
+            points=self.snap_action.isChecked(),
+            grid=float(self.grid_snap.currentData()),
+            angle=int(self.angle_snap.currentData()),
+        )
+
     def _toggle_grid(self) -> None:
         self.canvas.show_grid = self.grid_action.isChecked()
         self.canvas.update()
@@ -97,6 +128,7 @@ class MainWindow(QMainWindow):
         self.undo_action.setEnabled(self.editor.history.can_undo)
         self.redo_action.setEnabled(self.editor.history.can_redo)
         self.delete_action.setEnabled(self.editor.selected is not None)
+        self.duplicate_action.setEnabled(self.editor.selected is not None)
 
     def copy_picture(self) -> None:
         """Put the whole diagram on the clipboard as an image, on white."""

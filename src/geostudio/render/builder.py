@@ -38,9 +38,16 @@ class Builder:
         """Text all upright or all italic."""
         return shape_text(text, self.style.font_size, [italic] * len(text))
 
-    def label(self, shape: TextShape, centre: Point, angle: float = 0.0, key: str = "") -> None:
-        """Place laid-out text."""
-        self.labels.append(Text(shape, centre, angle, key))
+    def label(
+        self,
+        shape: TextShape,
+        centre: Point,
+        angle: float = 0.0,
+        key: str = "",
+        away: Point | None = None,
+    ) -> None:
+        """Place laid-out text. Give `away` if it may be nudged clear of other drawing."""
+        self.labels.append(Text(shape, centre, angle, key, away))
 
     # Lines and fills -----------------------------------------------------------------
 
@@ -83,7 +90,7 @@ class Builder:
         """A letter next to a point, pushed in the direction `away`."""
         shape = self.plain_text(text, italic)
         centre = beside(at, away, shape, self.style.label_gap)
-        self.label(shape, centre + offset, key=key)
+        self.label(shape, centre + offset, key=key, away=None if offset != Point(0, 0) else away)
 
     def arrow_head(self, tip: Point, direction_of_travel: Point) -> None:
         """A filled head showing that a line carries on."""
@@ -163,7 +170,8 @@ class Builder:
             if 90 < angle <= 270:
                 angle -= 180
         centre = beside(anchor, outward, text, self.style.label_gap + clearance, angle)
-        self.label(text, centre + mark.offset, angle, key)
+        free = outward if mark.offset == Point(0, 0) else None
+        self.label(text, centre + mark.offset, angle, key, free)
 
     def angle(
         self,

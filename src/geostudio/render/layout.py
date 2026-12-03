@@ -5,6 +5,7 @@ from geostudio.model.geometry import Point
 from geostudio.model.shapes import AngleSetup, Circle, LineShape, ParallelSet
 from geostudio.render.builder import Builder
 from geostudio.render.circles import draw_circle
+from geostudio.render.collisions import avoid_collisions
 from geostudio.render.polygons import draw_polygon
 from geostudio.render.primitives import Bounds, Primitive
 from geostudio.render.straight import draw_angle_setup, draw_line, draw_parallels
@@ -26,7 +27,9 @@ def layout(diagram: Diagram, style: Style) -> list[Primitive]:
         else:
             draw_polygon(builder, shape)
     _notes(builder, diagram)
-    return [*builder.fills, *builder.lines, *builder.labels]
+    drawn = [*builder.lines, *builder.labels]
+    moved = avoid_collisions(drawn, style.line_width)
+    return [*builder.fills, *moved]
 
 
 def bounds_of(items: list[Primitive], line_width: float) -> Bounds:

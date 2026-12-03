@@ -8,11 +8,11 @@ from PySide6.QtCore import QObject, Signal
 
 from geostudio.model.annotations import Note
 from geostudio.model.commands import AddShape, RemoveShape, ReplaceShape, SetPage, UndoStack
-from geostudio.model.document import Diagram
+from geostudio.model.document import Diagram, point_marks
 from geostudio.model.editing import translate
-from geostudio.model.factory import new_triangle, next_letters
+from geostudio.model.factory import new_line, new_triangle, next_letters
 from geostudio.model.geometry import Point
-from geostudio.model.shapes import Shape, TriangleKind
+from geostudio.model.shapes import LineKind, Polygon, Shape, TriangleKind
 from geostudio.render.layout import bounds_of, layout
 from geostudio.render.style import EXAM
 
@@ -91,6 +91,46 @@ class Editor(QObject):
         return self.add_shape(
             lambda shape_id, used: new_triangle(shape_id, kind, next_letters(used, 3))
         )
+
+    def duplicate_selected(self) -> Shape | None:
+        """Copy the selected shape to its right. Lettered points get a prime: A becomes A'."""
+        shape = self.selected
+        if shape is None:
+            return None
+        copy_of = copy.deepcopy(shape)
+        copy_of.id = self.diagram.new_id()
+        for mark in point_marks(copy_of):
+            if mark.label and not mark.label.endswith("'"):
+                mark.label += "'"
+        width = self.style.line_width
+        own = bounds_of(layout(Diagram([copy_of]), self.style), width)
+        existing = bounds_of(layout(self.diagram, self.style), width)
+        translate(copy_of, Point(existing.right + 8 - own.left, 0.0))
+        self.history.push(AddShape(copy_of))
+        self.select(copy_of.id)
+        return self.diagram.shape(copy_of.id)
+
+    def add_parallel_through(self, shape_id: str, side: int) -> Shape | None:
+        """Add a line through the vertex opposite `side`, parallel to that side.
+
+        Only triangles have a vertex opposite a side. Both lines get a single arrow mark.
+        """
+        shape = self.diagram.shape(shape_id)
+        if not isinstance(shape, Polygon) or shape.count != 3:
+            return None
+        start, end = shape.side_ends(side)
+        through = shape.points[(side + 2) % 3]
+        along = end - start
+        line = new_line(self.diagram.new_id(), LineKind.SEGMENT, self.diagram.used_labels())
+        # Longer on one side, so the arrow mark at the middle is clear of the vertex.
+        line.start, line.end = through - along * 0.35, through + along * 1.05
+        line.ends[0].label = line.ends[1].label = ""
+        line.ends[0].dot = line.ends[1].dot = False
+        line.mark.arrows = 1
+        self.history.push(AddShape(line))
+        self.edit(lambda s: setattr(s.sides[side], "arrows", 1), shape_id)
+        self.select(line.id)
+        return self.diagram.shape(line.id)
 
     def delete_selected(self) -> None:
         """Remove the selected shape."""

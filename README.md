@@ -3,8 +3,8 @@
 A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
 Grade 7-9 maths question papers (South African CAPS).
 
-**Status:** early development. Milestones 1 to 6 of 9 are done: every shape family in the
-specification can be drawn, edited and exported.
+**Status:** early development. Milestones 1 to 7 of 9 are done: every shape family in the
+specification can be drawn, combined, edited and exported.
 Diagrams cannot be saved yet.
 The full specification is in [SPEC.md](SPEC.md).
 
@@ -71,6 +71,9 @@ Standalone builds arrive in milestone 9.
 | Move or rotate | Drag inside the shape, or drag the round handle above it |
 | Move a label | Drag the label |
 | Markings | Right-click a corner or side, or use the panel on the right |
+| Snap | Dragged points snap to other objects' vertices, midpoints and lines; toolbar adds a grid (1 or 5 mm) and a rotation step (1, 5 or 15°). Hold Shift to skip |
+| Duplicate | Ctrl+D copies the selected shape (letters become A', B', C') |
+| Parallel line | Right-click a triangle's side, then *Add parallel line through opposite vertex* |
 | Nudge | Arrow keys (1 mm; with Shift 0,2 mm) |
 | Zoom and pan | Mouse wheel; drag empty space or drag with the middle button |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |

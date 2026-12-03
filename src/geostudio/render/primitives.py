@@ -112,6 +112,9 @@ class Text:
     angle: float = 0.0
     # Identifies the label so the canvas can hit-test and drag it.
     key: str = ""
+    # For an automatically placed label: the direction it may be pushed to clear other drawing.
+    # None means the label was placed by hand (or is not a point or side label).
+    away: Point | None = None
 
     def origin(self) -> Point:
         """Where the left end of the baseline falls."""

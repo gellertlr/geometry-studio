@@ -56,12 +56,20 @@ from geostudio.model.shapes import (
     RegularPolygon,
     Shape,
 )
+from geostudio.model.snapping import (
+    SnapKind,
+    SnapSettings,
+    snap_move,
+    snap_point,
+    snap_turn,
+)
 from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
 
 HANDLE_RADIUS = 5.0  # pixels
 PICK_RADIUS = 8.0  # pixels
+SNAP_RADIUS = 10.0  # pixels
 ROTATE_STEM = 12.0  # pixels, on top of the room a label needs
 ACCENT = QColor("#1565c0")
 SHADING_NAMES = {
@@ -133,6 +141,9 @@ class Canvas(QWidget):
         self.scale = 6.0  # pixels per mm
         self.centre = Point(30.0, 20.0)  # model point in the middle of the widget
         self.show_grid = False
+        self.snap = SnapSettings()
+        self._snap_marker: Point | None = None
+        self._shift = False
         self._rendering: Rendering | None = None
         self._svg = QSvgRenderer()
         self._drag: Target | None = None
@@ -204,6 +215,11 @@ class Canvas(QWidget):
                 QRectF(corner.x(), corner.y(), area.width * self.scale, area.height * self.scale),
             )
         self._paint_handles(painter)
+        if self._snap_marker is not None:
+            at = self.to_screen(self._snap_marker)
+            painter.setPen(QPen(QColor("#e65100"), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(at, HANDLE_RADIUS + 3, HANDLE_RADIUS + 3)
         painter.end()
 
     def _paint_grid(self, painter: QPainter) -> None:
@@ -339,22 +355,36 @@ class Canvas(QWidget):
             return
         if self._drag is None or self._original is None:
             return
+        self._shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         self._preview = self._dragged(self._drag, self._original, self.to_model(position))
         self.refresh()
 
     def _dragged(self, target: Target, original: Shape, to: Point) -> Shape:
         shape = copy.deepcopy(original)
         delta = to - self._drag_start
+        self._snap_marker = None
+        # Shift turns snapping off for this drag.
+        settings = SnapSettings(points=False, grid=0.0, angle=1) if self._shift else self.snap
+        tolerance = SNAP_RADIUS / self.scale
+        diagram = self.editor.diagram
         if target.part == "vertex":
-            move_handle(shape, target.index, handles(original)[target.index] + delta)
+            wanted = handles(original)[target.index] + delta
+            found = snap_point(wanted, settings, diagram, original.id, tolerance)
+            if found.kind != SnapKind.NONE:
+                self._snap_marker = found.point if found.kind != SnapKind.GRID else None
+                wanted = found.point
+            move_handle(shape, target.index, wanted)
         elif target.part == "rotate":
             middle = original.centre()
             turn = heading(to - middle) - heading(self._drag_start - middle)
-            rotate(shape, round(turn))
+            rotate(shape, snap_turn(turn, settings))
         elif target.part == "label":
             mark = label_mark(shape, target.key, target.index)
             mark.offset = mark.offset + delta
         else:
+            delta, found = snap_move(original, delta, settings, diagram, tolerance)
+            if found.kind in (SnapKind.POINT, SnapKind.LINE):
+                self._snap_marker = found.point
             translate(shape, delta)
         return shape
 
@@ -362,6 +392,7 @@ class Canvas(QWidget):
         self._pan_from = None
         preview, original = self._preview, self._original
         self._drag = self._preview = self._original = None
+        self._snap_marker = None
         if preview is not None and original is not None and preview != original:
             self.editor.history.push(ReplaceShape(original, preview))
         else:
@@ -417,6 +448,9 @@ class Canvas(QWidget):
             self._polygon_menu(menu, shape, target)
         else:
             self._straight_menu(menu, shape, target)
+        menu.addSeparator()
+        copy_action = menu.addAction("Duplicate")
+        copy_action.triggered.connect(lambda _=False: self.editor.duplicate_selected())
         if menu.actions():
             menu.addSeparator()
         menu.addAction("Delete").triggered.connect(self.editor.delete_selected)
@@ -504,6 +538,12 @@ class Canvas(QWidget):
             action("Dot at vertex", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
         elif part == "side" and i < shape.count:
             self._line_entries(menu, shape.id, shape.sides[i], lambda s: s.sides[i])
+            if shape.count == 3:
+                menu.addSeparator()
+                through = menu.addAction("Add parallel line through opposite vertex")
+                through.triggered.connect(
+                    lambda _=False: self.editor.add_parallel_through(shape.id, i)
+                )
         else:
             for shading in Shading:
                 action(SHADING_NAMES[shading], put("shading", shading), shape.shading == shading)
