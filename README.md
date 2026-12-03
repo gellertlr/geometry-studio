@@ -3,9 +3,8 @@
 A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
 Grade 7-9 maths question papers (South African CAPS).
 
-**Status:** early development. Milestones 1 to 7 of 9 are done: every shape family in the
-specification can be drawn, combined, edited and exported.
-Diagrams cannot be saved yet.
+**Status:** early development. Milestones 1 to 8 of 9 are done: every shape family in the
+specification can be drawn, combined, edited, saved and exported.
 The full specification is in [SPEC.md](SPEC.md).
 
 ## Install
@@ -76,6 +75,9 @@ Standalone builds arrive in milestone 9.
 | Parallel line | Right-click a triangle's side, then *Add parallel line through opposite vertex* |
 | Nudge | Arrow keys (1 mm; with Shift 0,2 mm) |
 | Zoom and pan | Mouse wheel; drag empty space or drag with the middle button |
+| Save, open, new | Ctrl+S, Ctrl+O, Ctrl+N (Ctrl+Shift+S saves under a new name). Projects are `.geostudio` files. File > New from template gives ready-made starting points |
+| Warnings | A label that disagrees with the drawing, angles that do not add up, or an impossible triangle show a warning in the panel with a fix (*Redraw to match* or *Add "Not drawn to scale"*) |
+| Style | Toolbar: Exam, Bold or Colour; *Customise* adjusts widths, colours and sizes; *Save style* keeps your own preset |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
 | Copy as a picture | Ctrl+C |
 | Export to a file | Ctrl+E |

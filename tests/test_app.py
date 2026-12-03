@@ -11,6 +11,6 @@ def test_main_window_opens() -> None:
     app.processEvents()
 
     assert window.isVisible()
-    assert window.windowTitle() == "Geometry Studio"
+    assert window.windowTitle() == "Untitled - Geometry Studio"
 
     window.close()

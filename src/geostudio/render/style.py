@@ -1,6 +1,7 @@
 """Drawing style. Lengths are millimetres, font size is points."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields, replace
+from typing import Any
 
 MM_PER_POINT = 25.4 / 72
 
@@ -32,3 +33,40 @@ class Style:
 
 
 EXAM = Style()
+
+BOLD = replace(
+    EXAM,
+    line_width=0.7,
+    font_size_pt=14.0,
+    arc_radius=7.5,
+    arc_spacing=1.2,
+    right_angle_size=4.0,
+    tick_length=3.4,
+    tick_spacing=1.3,
+    arrow_size=3.0,
+    dash=(3.0, 1.8),
+    dot_radius=0.9,
+    hatch_spacing=2.4,
+    label_gap=1.5,
+)
+COLOUR = replace(EXAM, colour="#1b3a8f", fill="#cfe0ff")
+
+PRESETS: dict[str, Style] = {
+    "Exam (black & white)": EXAM,
+    "Bold (projector)": BOLD,
+    "Colour (worksheet)": COLOUR,
+}
+
+
+def style_to_dict(style: Style) -> dict[str, Any]:
+    """A JSON-ready dictionary."""
+    return asdict(style)
+
+
+def style_from_dict(data: dict[str, Any]) -> Style:
+    """Rebuild a style. Missing fields keep their defaults and unknown ones are ignored."""
+    known = {f.name for f in fields(Style)}
+    values = {k: v for k, v in data.items() if k in known}
+    if "dash" in values:
+        values["dash"] = (float(values["dash"][0]), float(values["dash"][1]))
+    return Style(**values)

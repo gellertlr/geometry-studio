@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QFormLayout,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
@@ -14,8 +15,22 @@ from PySide6.QtWidgets import (
 
 from geostudio.model import constraints
 from geostudio.model.annotations import Note
-from geostudio.model.editing import flip, rotate
-from geostudio.model.shapes import AngleSetup, Circle, LineShape, ParallelSet, Shape, Triangle
+from geostudio.model.editing import flip, rotate, set_angle, set_side_length
+from geostudio.model.shapes import (
+    AngleSetup,
+    Circle,
+    LineShape,
+    ParallelSet,
+    Polygon,
+    Shape,
+    Triangle,
+)
+from geostudio.model.validation import (
+    Issue,
+    IssueKind,
+    angle_in_degrees,
+    length_in_mm,
+)
 from geostudio.ui.circle_panel import CircleFields
 from geostudio.ui.editor import Editor
 from geostudio.ui.fields import check_box, combo_box, text_field
@@ -92,6 +107,7 @@ class PropertyPanel(QScrollArea):
             ),
         )
         layout.addLayout(form)
+        self._issues(layout, None)
         hint = QLabel("Click a shape to edit it, or add one from the list on the left.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -119,6 +135,7 @@ class PropertyPanel(QScrollArea):
             label.setWordWrap(True)
             layout.addWidget(label)
 
+        self._issues(layout, shape.id)
         tabs = QTabWidget()
         for name, build in fields.tabs():
             page = QWidget()
@@ -147,3 +164,46 @@ class PropertyPanel(QScrollArea):
         delete = QPushButton("Delete shape")
         delete.clicked.connect(lambda _=False: self.editor.delete_selected())
         layout.addWidget(delete)
+
+    # Warnings ------------------------------------------------------------------------
+
+    def _issues(self, layout: QVBoxLayout, shape_id: str | None) -> None:
+        """Warnings for one shape, or for the whole diagram, each with its fixes."""
+        found = [i for i in self.editor.issues() if shape_id is None or i.shape_id == shape_id]
+        for issue in found:
+            label = QLabel(f"⚠ {issue.message}")
+            label.setStyleSheet("color: #a15c00;")
+            label.setWordWrap(True)
+            label.setObjectName("warning")
+            layout.addWidget(label)
+            row = QHBoxLayout()
+            if issue.redrawable:
+                redraw = QPushButton("Redraw to match")
+                redraw.clicked.connect(lambda _=False, issue=issue: self._redraw(issue))
+                row.addWidget(redraw)
+            if issue.kind != IssueKind.TRIANGLE and issue.kind != IssueKind.ANGLE_SUM:
+                note = QPushButton(f'Add "{NOT_TO_SCALE}"')
+                note.clicked.connect(lambda _=False: self._add_note())
+                row.addWidget(note)
+            layout.addLayout(row)
+
+    def _redraw(self, issue: Issue) -> None:
+        """Change the shape so it agrees with the label that does not match."""
+        shape = self.editor.diagram.shape(issue.shape_id)
+        if not isinstance(shape, Polygon):
+            return
+        index = issue.index
+        if issue.kind == IssueKind.SIDE_LENGTH:
+            wanted = length_in_mm(shape.sides[index].label)
+            if wanted is not None:
+                self.editor.edit(lambda s: set_side_length(s, index, wanted), issue.shape_id)
+        else:
+            degrees = angle_in_degrees(shape.angles[index].label)
+            if degrees is not None:
+                self.editor.edit(lambda s: set_angle(s, index, degrees), issue.shape_id)
+
+    def _add_note(self) -> None:
+        diagram = self.editor.diagram
+        if all(note.text != NOT_TO_SCALE for note in diagram.notes):
+            notes = [Note(NOT_TO_SCALE), *diagram.notes]
+            self.editor.set_page(notes, diagram.decimal_separator)

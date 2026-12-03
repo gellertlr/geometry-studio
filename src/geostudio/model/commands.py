@@ -92,6 +92,24 @@ class UndoStack:
         self._done: list[Command] = []
         self._undone: list[Command] = []
         self.listeners: list[Callable[[], None]] = []
+        self._saved: Command | None = None  # last command when the file was saved
+
+    @property
+    def is_clean(self) -> bool:
+        """Whether the diagram is exactly as it was when `mark_clean` was last called."""
+        return (self._done[-1] if self._done else None) is self._saved
+
+    def mark_clean(self) -> None:
+        """Remember this state as the saved one. Later edits never merge into it."""
+        self._saved = self._done[-1] if self._done else None
+
+    def reset(self, diagram: Diagram) -> None:
+        """Start over with another diagram, forgetting all history."""
+        self.diagram = diagram
+        self._done.clear()
+        self._undone.clear()
+        self._saved = None
+        self._notify()
 
     @property
     def can_undo(self) -> bool:
@@ -113,6 +131,7 @@ class UndoStack:
             and command.merge_key
             and command.merge_key == last.merge_key
             and not self._undone
+            and last is not self._saved
         ):
             last.after = command.after
         else:

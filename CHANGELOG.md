@@ -20,4 +20,9 @@
   and rotation-step snapping (Shift skips), Duplicate, and a parallel line through a triangle's
   opposite vertex.
 - Point and side labels move automatically to clear lines and other labels; dragged labels stay put.
+- Save and open `.geostudio` project files, with a prompt before unsaved work is lost.
+- Warnings for labels that disagree with the drawing, angle sums and impossible triangles, with
+  one-click fixes.
+- Bold and Colour style presets, a style dialog and user-saved presets.
+- Ten ready-made templates under File > New from template.
 - Angle labels sit slightly further from their arcs.

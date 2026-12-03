@@ -2,10 +2,12 @@
 
 import copy
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from geostudio.io.project import Project
 from geostudio.model.annotations import Note
 from geostudio.model.commands import AddShape, RemoveShape, ReplaceShape, SetPage, UndoStack
 from geostudio.model.document import Diagram, point_marks
@@ -13,8 +15,9 @@ from geostudio.model.editing import translate
 from geostudio.model.factory import new_line, new_triangle, next_letters
 from geostudio.model.geometry import Point
 from geostudio.model.shapes import LineKind, Polygon, Shape, TriangleKind
+from geostudio.model.validation import Issue, check
 from geostudio.render.layout import bounds_of, layout
-from geostudio.render.style import EXAM
+from geostudio.render.style import EXAM, Style
 
 
 class Editor(QObject):
@@ -30,7 +33,46 @@ class Editor(QObject):
         self.history = UndoStack(self.diagram)
         self.history.listeners.append(self._after_change)
         self.style = EXAM
+        self.style_name = "Exam (black & white)"
+        self.path: Path | None = None
+        self._saved_style = (self.style, self.style_name)
         self._selected: str | None = None
+
+    @property
+    def dirty(self) -> bool:
+        """Whether there is anything not yet saved."""
+        return not self.history.is_clean or (self.style, self.style_name) != self._saved_style
+
+    def issues(self) -> list[Issue]:
+        """Warnings about the diagram as it stands."""
+        return check(self.diagram)
+
+    def project(self) -> Project:
+        """The diagram and style, as written to a file."""
+        return Project(self.diagram, self.style, self.style_name)
+
+    def mark_saved(self, path: Path) -> None:
+        """Record that the current state is on disk at `path`."""
+        self.path = path
+        self.history.mark_clean()
+        self._saved_style = (self.style, self.style_name)
+        self.changed.emit()
+
+    def load(self, project: Project, path: Path | None = None) -> None:
+        """Replace everything with an opened project (or a template, with no path)."""
+        self._selected = None
+        self.style, self.style_name = project.style, project.style_name
+        self.diagram = project.diagram
+        self.history.reset(project.diagram)
+        self.path = path
+        self._saved_style = (self.style, self.style_name)
+        self.selection_changed.emit()
+        self.changed.emit()
+
+    def set_style(self, name: str, style: Style) -> None:
+        """Change how the diagram is drawn."""
+        self.style, self.style_name = style, name
+        self.changed.emit()
 
     @property
     def selected(self) -> Shape | None:
