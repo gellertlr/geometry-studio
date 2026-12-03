@@ -52,3 +52,31 @@ def tear_down_qt() -> Iterator[None]:
     app.processEvents()
     gc.collect()
     app.processEvents()
+
+
+_exit_status = 0
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """Remember how the run went, for `pytest_unconfigure`."""
+    global _exit_status
+    _exit_status = int(exitstatus)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Leave without Qt's shutdown, which crashes on some machines after a clean run.
+
+    On GitHub's Ubuntu runners the process died with a segmentation fault (exit 139) after every
+    test had passed. Everything has been reported by this point, so the process ends here with
+    the real result instead. Skipped under coverage, which still has data to write.
+    """
+    import sys
+
+    from PySide6.QtWidgets import QApplication
+
+    if QApplication.instance() is None or config.pluginmanager.hasplugin("_cov"):
+        return
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(_exit_status)
