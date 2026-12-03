@@ -110,7 +110,7 @@ uv run --group build python scripts/build.py --appimage   # Linux only: also an 
 
 Results are written to `dist/`. The script runs the built program with `--self-test` before
 packaging. To publish, set `__version__` in `src/geostudio/__init__.py`, commit, then push a
-matching tag (`git tag v0.1.0 && git push origin v0.1.0`). The *Release* workflow builds both
+matching tag (`git tag v0.1.1 && git push origin v0.1.1`). The *Release* workflow builds both
 systems and attaches the files to a GitHub Release. `scripts/screenshots.py` retakes the
 pictures above.
 
