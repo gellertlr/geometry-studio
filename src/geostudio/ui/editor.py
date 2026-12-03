@@ -26,6 +26,7 @@ class Editor(QObject):
     changed = Signal()
     selection_changed = Signal()
     message = Signal(str)
+    focus_part = Signal(str)  # "angle", "side" or "vertex": what the user clicked
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)

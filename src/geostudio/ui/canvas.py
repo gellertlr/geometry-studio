@@ -66,12 +66,12 @@ from geostudio.model.snapping import (
 from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
+from geostudio.ui.theme import current
 
 HANDLE_RADIUS = 5.0  # pixels
 PICK_RADIUS = 8.0  # pixels
 SNAP_RADIUS = 10.0  # pixels
 ROTATE_STEM = 12.0  # pixels, on top of the room a label needs
-ACCENT = QColor("#1565c0")
 SHADING_NAMES = {
     Shading.NONE: "No shading",
     Shading.GREY: "Grey shading",
@@ -248,7 +248,7 @@ class Canvas(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("white"))
+        painter.fillRect(self.rect(), QColor(current().paper))
         if self.show_grid:
             self._paint_grid(painter)
         if self._rendering is not None and self._rendering.items:
@@ -271,11 +271,15 @@ class Canvas(QWidget):
         high = self.to_model(QPointF(self.width(), 0))
         step = 1 if self.scale >= 5 else 5
         for x in range(math.floor(low.x / step) * step, math.ceil(high.x) + 1, step):
-            painter.setPen(QPen(QColor("#d5dde8" if x % 10 == 0 else "#eef1f6"), 1))
+            painter.setPen(
+                QPen(QColor(current().grid_strong if x % 10 == 0 else current().grid), 1)
+            )
             sx = self.to_screen(Point(x, 0)).x()
             painter.drawLine(QPointF(sx, 0), QPointF(sx, self.height()))
         for y in range(math.floor(low.y / step) * step, math.ceil(high.y) + 1, step):
-            painter.setPen(QPen(QColor("#d5dde8" if y % 10 == 0 else "#eef1f6"), 1))
+            painter.setPen(
+                QPen(QColor(current().grid_strong if y % 10 == 0 else current().grid), 1)
+            )
             sy = self.to_screen(Point(0, y)).y()
             painter.drawLine(QPointF(0, sy), QPointF(self.width(), sy))
 
@@ -304,9 +308,9 @@ class Canvas(QWidget):
         if shape is None:
             return
         handle = self.rotate_handle(shape)
-        painter.setPen(QPen(ACCENT, 1, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(QColor(current().accent), 1, Qt.PenStyle.DashLine))
         painter.drawLine(handle, QPointF(handle.x(), handle.y() + HANDLE_RADIUS * 3))
-        painter.setPen(QPen(ACCENT, 1.5))
+        painter.setPen(QPen(QColor(current().accent), 1.5))
         painter.setBrush(QColor("white"))
         painter.drawEllipse(handle, HANDLE_RADIUS, HANDLE_RADIUS)
         for point in handles(shape):
@@ -385,6 +389,8 @@ class Canvas(QWidget):
             self._pan_from = position  # dragging empty space pans
             return
         self.editor.select(target.shape_id)
+        if target.part in ("angle", "side") or (target.part == "label"):
+            self.editor.focus_part.emit(target.key if target.part == "label" else target.part)
         self._drag = target
         self._drag_start = self.to_model(position)
         self._original = copy.deepcopy(self.editor.diagram.shape(target.shape_id))

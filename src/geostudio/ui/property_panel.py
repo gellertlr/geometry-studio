@@ -1,5 +1,7 @@
 """Right-hand panel: exact values and every marking of the selected shape."""
 
+from functools import partial
+
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -8,7 +10,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +37,7 @@ from geostudio.ui.editor import Editor
 from geostudio.ui.fields import check_box, combo_box, text_field
 from geostudio.ui.line_panel import AngleSetupFields, LineFields, ParallelFields
 from geostudio.ui.polygon_panel import PolygonFields
+from geostudio.ui.sections import Section
 
 NOT_TO_SCALE = "Not drawn to scale"
 
@@ -46,19 +48,32 @@ class PropertyPanel(QScrollArea):
     def __init__(self, editor: Editor, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.editor = editor
-        self._tab = 0
+        self._open: set[str] = set()  # titles of the sections left open
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setMinimumWidth(340)
         # Rebuild on the next turn of the event loop: a widget must not be destroyed
         # while it is still delivering the signal that caused the change.
+        self._pending = ""
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
         self._timer.timeout.connect(self.rebuild)
         editor.changed.connect(self._timer.start)
         editor.selection_changed.connect(self._timer.start)
+        editor.focus_part.connect(self.show_section)
         self.rebuild()
+
+    def _remember(self, name: str, opened: bool) -> None:
+        self._open.discard(name) if not opened else self._open.add(name)
+
+    def show_section(self, part: str) -> None:
+        """Open the section about what was clicked: "angle", "side" or "vertex" (the letters)."""
+        word = {"angle": "angle", "side": "side", "vertex": "corner"}.get(part)
+        if word is None:
+            return
+        self._pending = word
+        self._timer.start()
 
     def rebuild(self) -> None:
         """Replace the panel's contents with fields for the current selection."""
@@ -131,21 +146,26 @@ class PropertyPanel(QScrollArea):
         layout.addWidget(title)
         if isinstance(shape, Triangle) and (warning := constraints.type_warning(shape)):
             label = QLabel(f"⚠ {warning}")
-            label.setStyleSheet("color: #a15c00;")
+            label.setObjectName("warning")
             label.setWordWrap(True)
             layout.addWidget(label)
 
         self._issues(layout, shape.id)
-        tabs = QTabWidget()
-        for name, build in fields.tabs():
-            page = QWidget()
-            page_layout = QVBoxLayout(page)
-            build(page_layout)
-            page_layout.addStretch()
-            tabs.addTab(page, name)
-        tabs.setCurrentIndex(min(self._tab, tabs.count() - 1))
-        tabs.currentChanged.connect(lambda index: setattr(self, "_tab", index))
-        layout.addWidget(tabs)
+        hint = QLabel("Type exact sizes below, or drag the blue squares on the diagram.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        titles = [name for name, _ in fields.tabs()]
+        asked = [t for t in titles if self._pending and self._pending in t.lower()]
+        if asked:
+            self._open = set(asked)
+        self._pending = ""
+        for number, (name, build) in enumerate(fields.tabs()):
+            opened = name in self._open or (not self._open and number == 0)
+            section = Section(name, opened, partial(self._remember, name))
+            build(section.body_layout)
+            section.body_layout.addStretch()
+            layout.addWidget(section)
 
         buttons = QGridLayout()
         turns = (
@@ -172,7 +192,6 @@ class PropertyPanel(QScrollArea):
         found = [i for i in self.editor.issues() if shape_id is None or i.shape_id == shape_id]
         for issue in found:
             label = QLabel(f"⚠ {issue.message}")
-            label.setStyleSheet("color: #a15c00;")
             label.setWordWrap(True)
             label.setObjectName("warning")
             layout.addWidget(label)

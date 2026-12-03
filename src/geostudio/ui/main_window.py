@@ -5,9 +5,10 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QSize, QStandardPaths, Qt
+from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QComboBox,
     QDialog,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidgetAction,
 )
 
+from geostudio import __version__
 from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
@@ -44,13 +46,20 @@ from geostudio.ui.property_panel import PropertyPanel
 from geostudio.ui.shape_bar import ShapeBar
 from geostudio.ui.shape_gallery import GalleryPanel, ShapeGallery
 from geostudio.ui.style_dialog import StyleDialog
+from geostudio.ui.theme import apply_theme
+from geostudio.ui.tour import Step, Tour
 from geostudio.ui.welcome import WelcomeCard
 
 
 class MainWindow(QMainWindow):
     """Gallery on the left, canvas in the middle, properties on the right."""
 
-    def __init__(self, parent: QWidget | None = None, presets_path: Path | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        presets_path: Path | None = None,
+        settings: QSettings | None = None,
+    ) -> None:
         super().__init__(parent)
         if presets_path is None:
             folder = QStandardPaths.writableLocation(
@@ -58,9 +67,12 @@ class MainWindow(QMainWindow):
             )
             presets_path = Path(folder) / "presets.json"
         self.presets_path = presets_path
+        self.settings = settings
+        self._icon_users: list[tuple[QAbstractButton | QAction, str]] = []
         self.custom_presets = load_presets(presets_path)
         self.resize(1300, 720)
         self.editor = Editor(self)
+        self.tour: Tour | None = None
         self.gallery = ShapeGallery(self.editor)
         self.gallery_panel = GalleryPanel(self.gallery)
         self.canvas = Canvas(self.editor)
@@ -189,6 +201,7 @@ class MainWindow(QMainWindow):
         action = QAction(title, self)
         if icon_name:
             action.setIcon(icon(icon_name))
+            self._icon_users.append((action, icon_name))
         action.setShortcuts(shortcuts)
         action.setToolTip(f"{title} ({shortcuts[0].toString()})")
         action.triggered.connect(lambda _=False: slot())
@@ -205,7 +218,14 @@ class MainWindow(QMainWindow):
         form.setContentsMargins(12, 10, 12, 10)
         form.addRow("Snap to grid", self.grid_snap)
         form.addRow("Turn in steps of", self.angle_snap)
-        form.addRow("Look", self.style_box)
+        form.addRow("Look of diagram", self.style_box)
+        self.appearance_box = QComboBox()
+        for text, mode in (("Automatic", "auto"), ("Light", "light"), ("Dark", "dark")):
+            self.appearance_box.addItem(text, mode)
+        saved = str(self.settings.value("appearance", "auto")) if self.settings else "auto"
+        self.appearance_box.setCurrentIndex(max(0, self.appearance_box.findData(saved)))
+        self.appearance_box.activated.connect(lambda _=0: self.set_appearance())
+        form.addRow("Colour scheme", self.appearance_box)
         buttons = QHBoxLayout()
         customise = QPushButton("Customise…")
         customise.clicked.connect(lambda _=False: self.customise_style())
@@ -228,12 +248,78 @@ class MainWindow(QMainWindow):
         button = QToolButton()
         button.setText("Settings")
         button.setIcon(icon("settings"))
+        self._icon_users.append((button, "settings"))
         button.setIconSize(QSize(22, 22))
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(menu)
         button.setToolTip("Snapping, grid and look of the diagram")
+        button.setObjectName("settings_button")
         return button
+
+    def set_appearance(self) -> None:
+        """Switch between the light and dark colour schemes and remember the choice."""
+        mode = str(self.appearance_box.currentData())
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, mode)
+        if self.settings is not None:
+            self.settings.setValue("appearance", mode)
+        for target, name in self._icon_users:
+            target.setIcon(icon(name))
+        for button in self.shape_bar.findChildren(QToolButton):
+            button.setIcon(icon(button.objectName()))
+        self.canvas.update()
+
+    def start_tour(self) -> Tour:
+        """Walk the user round the window, one part at a time."""
+        bar = self.toolbar
+
+        def button(action: QAction) -> Callable[[], QWidget | None]:
+            return lambda: bar.widgetForAction(action)
+
+        steps = [
+            Step(
+                "Pick a shape",
+                "Click any shape in the list to add it to your diagram. "
+                "Type in the search box to find one quickly, for example <b>parallel</b>.",
+                lambda: self.gallery_panel,
+            ),
+            Step(
+                "Change it",
+                "Drag the <b>blue squares</b> to reshape. Drag the shape to move it. "
+                "Drag a letter to move it, or double-click a letter to retype it. "
+                "Right-click a corner or side for more marks.",
+                lambda: self.canvas,
+            ),
+            Step(
+                "Fine-tune",
+                "Type exact lengths and angles here, name the corners, mark equal angles "
+                "and label the sides. Click a side or an angle on the diagram to jump to it.",
+                lambda: self.panel,
+            ),
+            Step(
+                "Use it in your paper",
+                "Press <b>Copy for Word</b>, then paste into your document. "
+                "<b>Save picture</b> makes a file instead.",
+                button(self.copy_action),
+            ),
+            Step(
+                "Keep your work",
+                "<b>Save</b> keeps the diagram as a file you can open again later.",
+                button(self.save_action),
+            ),
+            Step(
+                "Settings",
+                "Snapping, the grid and the look of the diagram are here. "
+                "Hold <b>Shift</b> while dragging to switch snapping off. "
+                "Find this tour again under <b>Help</b>.",
+                lambda: self.toolbar.findChild(QToolButton, "settings_button"),
+            ),
+        ]
+        tour = Tour(self, steps)
+        self.tour = tour
+        return tour
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
@@ -252,6 +338,11 @@ class MainWindow(QMainWindow):
         view = self.menuBar().addMenu("&View")
         for action in (self.grid_action, self.zoom_in, self.zoom_out, self.fit_action):
             view.addAction(action)
+        help_menu = self.menuBar().addMenu("&Help")
+        tour_action = help_menu.addAction("Quick tour")
+        tour_action.triggered.connect(lambda _=False: self.start_tour())
+        about = help_menu.addAction("About Geometry Studio")
+        about.triggered.connect(self._about)
         quit_action = file_menu.addAction("&Quit")
         quit_action.setShortcut(QKeySequence("Ctrl+Q"))
         quit_action.triggered.connect(self.close)
@@ -414,6 +505,15 @@ class MainWindow(QMainWindow):
     def _toggle_grid(self) -> None:
         self.canvas.show_grid = self.grid_action.isChecked()
         self.canvas.update()
+
+    def _about(self) -> None:
+        QMessageBox.about(
+            self,
+            "About Geometry Studio",
+            f"<b>Geometry Studio {__version__}</b><br>"
+            "Print-ready geometry diagrams for maths papers.<br>"
+            "Free software under the MIT licence.",
+        )
 
     def _update_hint(self) -> None:
         """A plain-language tip for what the user can do now."""

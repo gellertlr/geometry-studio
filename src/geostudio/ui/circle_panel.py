@@ -53,7 +53,10 @@ class CircleFields(ShapeFields):
 
     def tabs(self) -> list[tuple[str, Any]]:
         """(title, builder) pairs."""
-        return [("Circle", self.circle_tab), ("Features", self.feature_tab)]
+        return [
+            ("Size and name", self.circle_tab),
+            ("Add chords, tangents and angles", self.feature_tab),
+        ]
 
     def circle_tab(self, layout: QVBoxLayout) -> None:
         """Radius, outline and centre."""

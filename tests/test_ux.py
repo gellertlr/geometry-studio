@@ -143,3 +143,78 @@ def test_hint_follows_selection(window: MainWindow) -> None:
     assert "Click a shape" in window.hint_label.text()
     window.editor.add_triangle(TriangleKind.SCALENE)
     assert "blue square" in window.hint_label.text()
+
+
+def test_dark_and_light_schemes_restyle_everything(window: MainWindow) -> None:
+    from geostudio.ui import theme
+
+    app = QApplication.instance()
+    assert isinstance(app, QApplication)
+    window.appearance_box.setCurrentIndex(window.appearance_box.findData("dark"))
+    window.appearance_box.activated.emit(window.appearance_box.currentIndex())
+    assert theme.current() is theme.DARK
+    assert theme.DARK.accent in app.styleSheet()
+    assert window.canvas.palette().color(window.canvas.backgroundRole()).isValid()
+    window.appearance_box.setCurrentIndex(window.appearance_box.findData("light"))
+    window.appearance_box.activated.emit(window.appearance_box.currentIndex())
+    assert theme.current() is theme.LIGHT and theme.LIGHT.accent in app.styleSheet()
+
+
+def test_accent_is_calm() -> None:
+    from PySide6.QtGui import QColor
+
+    from geostudio.ui.theme import DARK, LIGHT
+
+    for colours in (LIGHT, DARK):
+        accent = QColor(colours.accent)
+        assert accent.saturationF() < 0.6  # soft, not a loud primary
+        assert colours.accent_soft != colours.accent
+
+
+def test_appearance_choice_is_remembered(tmp_path: Path) -> None:
+    from PySide6.QtCore import QSettings
+
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    first = MainWindow(presets_path=tmp_path / "p.json", settings=settings)
+    first.appearance_box.setCurrentIndex(first.appearance_box.findData("dark"))
+    first.set_appearance()
+    second = MainWindow(presets_path=tmp_path / "p.json", settings=settings)
+    assert second.appearance_box.currentData() == "dark"
+    first.appearance_box.setCurrentIndex(first.appearance_box.findData("light"))
+    first.set_appearance()  # leave the shared application as it was
+    first.close()
+    second.close()
+
+
+def test_tour_walks_through_the_window_and_ends(window: MainWindow) -> None:
+    tour = window.start_tour()
+    ended: list[bool] = []
+    tour.finished.connect(lambda: ended.append(True))
+    seen = [tour.title.text()]
+    while tour.number < len(tour.steps) - 1:
+        assert not tour.hole.isEmpty(), tour.number  # every step outlines something
+        tour.advance()
+        seen.append(tour.title.text())
+    assert len(set(seen)) == len(tour.steps)
+    assert tour.next.text() == "Done"
+    tour.advance()
+    assert ended == [True]
+
+
+def test_tour_can_be_skipped(window: MainWindow) -> None:
+    tour = window.start_tour()
+    ended: list[bool] = []
+    tour.finished.connect(lambda: ended.append(True))
+    tour.skip.click()
+    assert ended == [True]
+
+
+def test_clicking_a_side_opens_its_section(window: MainWindow) -> None:
+    window.editor.add_triangle(TriangleKind.SCALENE)
+    window.editor.focus_part.emit("side")
+    QApplication.processEvents()
+    QApplication.processEvents()
+    from geostudio.ui.sections import Section
+
+    sections = {s.title: s.header.isChecked() for s in window.panel.findChildren(Section)}
+    assert sections["Label the sides"] and not sections["Mark the angles"]

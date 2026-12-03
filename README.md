@@ -68,6 +68,8 @@ Standalone builds arrive in milestone 9.
 | Add a shape | Click it in the list on the left |
 | Reshape | Drag a square handle at a vertex |
 | Move or rotate | Drag inside the shape, or drag the round handle above it |
+| Take the tour | Help > Quick tour (it also runs the first time you start the app) |
+| Light or dark | Settings > Colour scheme |
 | Move a label | Drag the label; double-click it to retype it |
 | Markings | Right-click a corner or side, or use the panel on the right |
 | Snap | Dragged points snap to other objects' vertices, midpoints and lines; toolbar adds a grid (1 or 5 mm) and a rotation step (1, 5 or 15°). Hold Shift to skip |

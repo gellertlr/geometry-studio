@@ -29,4 +29,10 @@
   Save picture, Settings), a start card with examples on an empty canvas, a bar under the
   selected shape (copy, flip, turn, delete), shape search, double-click to retype a label,
   shorter panel tab names and a live tip in the status bar.
+- Light and dark colour schemes (Settings > Colour scheme, Automatic by default) with one calm
+  teal-blue accent.
+- The property panel is now a set of plainly named sections that open and close (Sizes, Name
+  the corners, Mark the angles, Label the sides, More things to add); clicking a side or angle
+  on the diagram opens its section.
+- A six-step quick tour on first launch, repeatable from Help > Quick tour.
 - Angle labels sit slightly further from their arcs.

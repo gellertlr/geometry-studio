@@ -117,11 +117,11 @@ class PolygonFields(ShapeFields):
     def tabs(self) -> list[tuple[str, Any]]:
         """(title, builder) pairs."""
         return [
-            ("Size", self.shape_tab),
-            ("Corners", self.vertex_tab),
-            ("Angles", self.angle_tab),
-            ("Sides", self.side_tab),
-            ("More", self.extras_tab),
+            ("Sizes", self.shape_tab),
+            ("Name the corners", self.vertex_tab),
+            ("Mark the angles", self.angle_tab),
+            ("Label the sides", self.side_tab),
+            ("More things to add", self.extras_tab),
         ]
 
     def _side_name(self, index: int) -> str:
@@ -241,18 +241,29 @@ class PolygonFields(ShapeFields):
             at = item("sides", i)
             form.addRow("Label", self.text(at, "label", mark.label, f"side{i}"))
             form.addRow(
-                self.check("Show length", at, "show_value", mark.show_value, f"show_value{i}")
-            )
-            form.addRow(
-                self.check("Horizontal label", at, "horizontal", mark.horizontal, f"horizontal{i}")
-            )
-            form.addRow("Ticks", count_box(mark.ticks, 0, 3, self.put(at, "ticks"), f"ticks{i}"))
-            form.addRow(
-                "Arrows", count_box(mark.arrows, 0, 3, self.put(at, "arrows"), f"arrows{i}")
+                self.check(
+                    "Show the measured length", at, "show_value", mark.show_value, f"show_value{i}"
+                )
             )
             form.addRow(
                 self.check(
-                    "Reverse arrows", at, "reverse_arrows", mark.reverse_arrows, f"reverse{i}"
+                    "Keep the label level", at, "horizontal", mark.horizontal, f"horizontal{i}"
+                )
+            )
+            form.addRow(
+                "Equal-side marks", count_box(mark.ticks, 0, 3, self.put(at, "ticks"), f"ticks{i}")
+            )
+            form.addRow(
+                "Parallel arrows",
+                count_box(mark.arrows, 0, 3, self.put(at, "arrows"), f"arrows{i}"),
+            )
+            form.addRow(
+                self.check(
+                    "Point the arrows the other way",
+                    at,
+                    "reverse_arrows",
+                    mark.reverse_arrows,
+                    f"reverse{i}",
                 )
             )
             form.addRow(

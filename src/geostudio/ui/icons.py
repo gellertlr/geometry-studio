@@ -6,6 +6,8 @@ from collections.abc import Callable
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 
+from geostudio.ui.theme import current
+
 SIZE = 48  # drawn on a 24-unit grid at twice the size, then scaled down by the toolbar
 
 
@@ -163,8 +165,10 @@ _DRAWINGS: dict[str, Callable[[QPainterPath], None]] = {
 }
 
 
-def icon(name: str, colour: str = "#3b4252", disabled: str = "#b4bac4") -> QIcon:
-    """The named icon, drawn as an outline in `colour` (greyed when disabled)."""
+def icon(name: str, colour: str = "", disabled: str = "") -> QIcon:
+    """The named icon, drawn as an outline in the theme's text colour (greyed when disabled)."""
+    colour = colour or current().ink
+    disabled = disabled or current().disabled
     result = QIcon()
     for mode, shade in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, disabled)):
         pixmap = QPixmap(SIZE, SIZE)

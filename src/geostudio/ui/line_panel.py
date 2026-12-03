@@ -62,7 +62,11 @@ class AngleSetupFields(ShapeFields):
 
     def tabs(self) -> list[tuple[str, Any]]:
         """(title, builder) pairs."""
-        return [("Shape", self.shape_tab), ("Angles", self.angle_tab), ("Arms", self.arm_tab)]
+        return [
+            ("Shape and size", self.shape_tab),
+            ("Mark the angles", self.angle_tab),
+            ("Name the ends of the rays", self.arm_tab),
+        ]
 
     def _ray_name(self, index: int) -> str:
         return self.shape.rays[index].end.label or f"arm {index + 1}"
@@ -179,7 +183,11 @@ class ParallelFields(ShapeFields):
 
     def tabs(self) -> list[tuple[str, Any]]:
         """(title, builder) pairs."""
-        return [("Shape", self.shape_tab), ("Angles", self.angle_tab), ("Lines", self.line_tab)]
+        return [
+            ("Shape and size", self.shape_tab),
+            ("Mark the angles", self.angle_tab),
+            ("Name the lines", self.line_tab),
+        ]
 
     def shape_tab(self, layout: QVBoxLayout) -> None:
         """Presets and measurements."""
