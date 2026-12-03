@@ -20,6 +20,9 @@ dependencies = [
 geometry-studio = "geostudio.app:main"
 
 [dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
 dev = ["mypy", "pytest", "pytest-cov", "ruff"]
 
 [tool.hatch.build.targets.wheel]

@@ -68,8 +68,7 @@ def count_box(value: int, low: int, high: int, apply: Callable[[int], Any], name
     spin.setObjectName(name)
     spin.setRange(low, high)
     spin.setValue(value)
-    # Plain arrows do not survive the theme; the arrow keys and mouse wheel still step.
-    spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+    # The theme hides the step buttons; the arrow keys and mouse wheel still step.
     spin.setToolTip(f"Type a number from {low} to {high}")
     spin.valueChanged.connect(apply)
     return spin

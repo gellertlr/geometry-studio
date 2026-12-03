@@ -1,39 +1,34 @@
 # Geometry Studio
 
-A desktop app for Linux and Windows that draws clean, print-ready geometry diagrams for
-Grade 7-9 maths question papers (South African CAPS).
+Draw clean, print-ready geometry diagrams for Grade 7-9 maths question papers (South African
+CAPS) and paste them straight into Word. Works on Linux and Windows, with no Python needed to
+use a release.
 
-**Status:** early development. Milestones 1 to 8 of 9 are done: every shape family in the
-specification can be drawn, combined, edited, saved and exported.
-The full specification is in [SPEC.md](SPEC.md).
+![The editor, drawing an isosceles triangle](docs/screenshots/editing.png)
 
-## Install
+| Start screen | Dark mode |
+|---|---|
+| ![Start screen with examples](docs/screenshots/start.png) | ![Dark colour scheme](docs/screenshots/dark.png) |
 
-You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 if necessary.
+## Get it
 
-```sh
-uv sync
-```
+Download the latest file from the project's **Releases** page:
 
-## Run
+- **Windows:** `GeometryStudio-<version>-windows-x64.zip`. Unzip it anywhere and run
+  `GeometryStudio.exe`. Windows may warn that the publisher is unknown, because the app is not
+  code-signed: choose *More info*, then *Run anyway*.
+- **Linux:** `GeometryStudio-<version>-linux-x86_64.AppImage`. Make it executable
+  (`chmod +x GeometryStudio-*.AppImage`) and run it. A `.tar.gz` of the same app is also
+  provided; unpack it and run `GeometryStudio/GeometryStudio`.
 
-```sh
-uv run geometry-studio
-```
+The first time it starts it offers a short tour; you can repeat it under **Help**.
 
-## Check
+## Make a diagram in a minute
 
-```sh
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run pytest
-uv run pytest --update-golden   # after an intended change to the drawn output
-```
-
-## Build
-
-Standalone builds arrive in milestone 9.
+1. Pick a shape from the list on the left (or start from an example on the start screen).
+2. Drag the blue squares to reshape it, or type exact lengths and angles in the panel on the
+   right. Click a side or angle to jump to its marks.
+3. Press **Copy for Word**, then paste into your document. The picture is 300 DPI.
 
 ## Features
 
@@ -83,6 +78,44 @@ Standalone builds arrive in milestone 9.
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
 | Copy into Word | *Copy for Word* (Ctrl+C), then paste |
 | Save as a picture file | *Save picture* (Ctrl+E): PNG, SVG or PDF |
+
+## Run from source
+
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 if necessary.
+
+```sh
+uv sync
+uv run geometry-studio
+```
+
+`uv run geometry-studio --self-test out.png` renders a sample diagram without opening a window
+and exits with 0 on success. `--version` prints the version.
+
+## Check
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+uv run pytest --update-golden   # after an intended change to the drawn output
+```
+
+## Build a release locally
+
+```sh
+uv run --group build python scripts/build.py              # PyInstaller build, smoke test, archive
+uv run --group build python scripts/build.py --appimage   # Linux only: also an AppImage
+```
+
+Results are written to `dist/`. The script runs the built program with `--self-test` before
+packaging. To publish, set `__version__` in `src/geostudio/__init__.py`, commit, then push a
+matching tag (`git tag v0.1.0 && git push origin v0.1.0`). The *Release* workflow builds both
+systems and attaches the files to a GitHub Release. `scripts/screenshots.py` retakes the
+pictures above.
+
+The full specification is in [SPEC.md](SPEC.md); changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

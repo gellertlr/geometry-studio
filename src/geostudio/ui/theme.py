@@ -138,6 +138,8 @@ QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {{
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{
     border: 2px solid {p.accent}; padding: 5px 8px;
 }}
+QSpinBox::up-button, QSpinBox::down-button,
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; border: none; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{
     background: {p.surface}; border: 1px solid {p.line};

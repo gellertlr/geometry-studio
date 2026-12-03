@@ -35,4 +35,8 @@
   the corners, Mark the angles, Label the sides, More things to add); clicking a side or angle
   on the diagram opens its section.
 - A six-step quick tour on first launch, repeatable from Help > Quick tour.
+- Packaging: `scripts/build.py` (PyInstaller, smoke test, zip or tar.gz, AppImage), a release
+  workflow for version tags, a drawn app icon, and `--self-test` and `--version` options.
+- Tests now delete their windows before exit, to stop a Qt crash after the run on CI.
+- Fixed number boxes in the panel showing nothing under the new theme.
 - Angle labels sit slightly further from their arcs.

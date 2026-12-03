@@ -1,6 +1,7 @@
 """Shared test setup."""
 
 import os
+from collections.abc import Iterator
 
 import pytest
 
@@ -27,3 +28,27 @@ def no_modal_boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(QMessageBox, "exec", answer)
     return asked
+
+
+@pytest.fixture(scope="session", autouse=True)
+def tear_down_qt() -> Iterator[None]:
+    """Delete every window before the interpreter exits.
+
+    Qt objects that outlive the QApplication can crash the process during shutdown, after all
+    the tests have passed, so the windows are deleted here while the application still exists.
+    """
+    yield
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return
+    for widget in QApplication.topLevelWidgets():
+        widget.deleteLater()  # not close(): that would ask about unsaved changes
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    gc.collect()
+    app.processEvents()
