@@ -94,6 +94,8 @@ def circle_with_tangent() -> Diagram:
     circle.elements[0].at = [160]
     circle.elements[0].points[0].label = ""
     circle.elements[0].mark.label = "5 cm"
+    circle.radius = 50.0
+    circle.middle = Point(50.0, 50.0)
     return Diagram([circle])
 
 

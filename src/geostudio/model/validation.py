@@ -11,7 +11,16 @@ from enum import StrEnum
 from geostudio.i18n import tr
 from geostudio.model.document import Diagram
 from geostudio.model.formatting import format_number, parse_number
-from geostudio.model.shapes import AngleSetup, AngleSetupKind, Polygon, Triangle
+from geostudio.model.geometry import distance
+from geostudio.model.shapes import (
+    AngleSetup,
+    AngleSetupKind,
+    Circle,
+    ElementKind,
+    ParallelSet,
+    Polygon,
+    Triangle,
+)
 
 NOT_TO_SCALE = "Not drawn to scale"
 NOT_TO_SCALE_TEXTS = {NOT_TO_SCALE.lower(), tr(NOT_TO_SCALE, "af").lower()}
@@ -30,6 +39,9 @@ class IssueKind(StrEnum):
     ANGLE_SIZE = "angle_size"
     ANGLE_SUM = "angle_sum"
     TRIANGLE = "triangle"
+    CIRCLE_LENGTH = "circle_length"  # not fixable by redrawing
+    CIRCLE_ANGLE = "circle_angle"
+    PARALLEL_ANGLE = "parallel_angle"
 
 
 @dataclass(frozen=True)
@@ -75,6 +87,10 @@ def check(diagram: Diagram) -> list[Issue]:
             issues += _polygon(shape, diagram.decimal_separator)
         elif isinstance(shape, AngleSetup):
             issues += _setup(shape)
+        elif isinstance(shape, Circle):
+            issues += _circle(shape, diagram.decimal_separator)
+        elif isinstance(shape, ParallelSet):
+            issues += _parallels(shape, diagram.decimal_separator)
     if is_drawn_to_scale_declared(diagram):
         # The author has said sizes are not to be trusted; sums still must hold.
         return [i for i in issues if i.kind in (IssueKind.ANGLE_SUM, IssueKind.TRIANGLE)]
@@ -148,3 +164,59 @@ def _setup(shape: AngleSetup) -> list[Issue]:
     where = "on a straight line" if expected == 180 else "round a point"
     text = f"The labelled angles {where} add up to {format_number(total)}°, not {expected}°."
     return [Issue(IssueKind.ANGLE_SUM, shape.id, text)]
+
+
+def _circle(shape: Circle, separator: str) -> list[Issue]:
+    """Labelled radii, diameters, chords and central angles against what is drawn."""
+    issues: list[Issue] = []
+    for element in shape.elements:
+        drawn: float | None = None
+        name = ""
+        if element.kind == ElementKind.RADIUS:
+            drawn, name = shape.radius, "radius"
+        elif element.kind == ElementKind.DIAMETER:
+            drawn, name = shape.radius * 2, "diameter"
+        elif element.kind == ElementKind.CHORD:
+            drawn = distance(shape.point_at(element.at[0]), shape.point_at(element.at[1]))
+            name = "chord"
+        wanted = length_in_mm(element.mark.label)
+        off = (
+            drawn is not None
+            and wanted is not None
+            and (abs(drawn - wanted) > max(MIN_LENGTH_ERROR, wanted * LENGTH_TOLERANCE))
+        )
+        if drawn is not None and off:
+            shown = format_number(drawn / 10, 1, separator)
+            text = f"The {name} is labelled {element.mark.label.strip()} but drawn {shown} cm."
+            issues.append(Issue(IssueKind.CIRCLE_LENGTH, shape.id, text))
+        if element.kind in (ElementKind.CENTRAL_ANGLE, ElementKind.SECTOR) and element.angles:
+            sweep = (element.at[1] - element.at[0]) % 360
+            size = angle_in_degrees(element.angles[0].label)
+            if size is not None and abs(size - sweep) > ANGLE_TOLERANCE:
+                text = (
+                    f"The angle at the centre is labelled {element.angles[0].label.strip()} "
+                    f"but drawn {format_number(sweep, 1, separator)}°."
+                )
+                issues.append(Issue(IssueKind.CIRCLE_ANGLE, shape.id, text))
+    return issues
+
+
+def _parallels(shape: ParallelSet, separator: str) -> list[Issue]:
+    """Labelled angles at the crossings against the drawn transversal.
+
+    Corresponding and alternate angles are equal and co-interior angles add up to 180°, so
+    every angle is either the drawn angle or its supplement.
+    """
+    issues: list[Issue] = []
+    for index, mark in enumerate(shape.angles):
+        size = angle_in_degrees(mark.label)
+        if size is None:
+            continue
+        drawn = shape.sector(index)[1]
+        if abs(size - drawn) > ANGLE_TOLERANCE:
+            text = (
+                f"An angle between the parallel lines is labelled {mark.label.strip()} "
+                f"but drawn {format_number(drawn, 1, separator)}°."
+            )
+            issues.append(Issue(IssueKind.PARALLEL_ANGLE, shape.id, text, index))
+    return issues
