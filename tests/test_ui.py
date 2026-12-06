@@ -418,16 +418,16 @@ def test_dragging_an_arm_and_clicking_an_angle(window: MainWindow) -> None:
     target = window.canvas.target_at(inside)
     assert target == Target("angle", setup.id, 0)
     menu = window.canvas.context_menu(target)
-    next(a for a in menu.actions() if a.text() == "Triple arc").trigger()
+    next(a for a in menu.actions() if a.text() == "Triple arc (for equal angles)").trigger()
     assert shape(window).angles[0].arcs == 3
 
 
 @pytest.mark.parametrize(
     ("key", "entry"),
     [
-        ("Lines & Angles/Line segment", "2 ticks"),
+        ("Lines & Angles/Line segment", "Two equal-side marks"),
         ("Lines & Angles/Parallel lines", "Dashed line"),
-        ("Lines & Angles/Perpendicular lines", "Show length"),
+        ("Lines & Angles/Perpendicular lines", "Show the length"),
     ],
 )
 def test_line_menus(window: MainWindow, key: str, entry: str) -> None:

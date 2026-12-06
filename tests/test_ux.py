@@ -218,3 +218,57 @@ def test_clicking_a_side_opens_its_section(window: MainWindow) -> None:
 
     sections = {s.title: s.header.isChecked() for s in window.panel.findChildren(Section)}
     assert sections["Label the sides"] and not sections["Mark the angles"]
+
+
+def test_clicking_a_side_of_a_selected_shape_offers_its_marks(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtWidgets import QMenu
+
+    opened: list[QMenu] = []
+    monkeypatch.setattr(QMenu, "popup", lambda self, pos, action=None: opened.append(self))
+
+    window.editor.add_triangle(TriangleKind.SCALENE)
+    window.canvas.fit()
+    triangle = window.editor.diagram.shapes[0]
+    assert isinstance(triangle, Triangle)
+    start, end = triangle.side_ends(0)
+
+    def click() -> None:
+        # The panel may resize the canvas when a shape is selected, so find the side afresh.
+        at = window.canvas.to_screen((start + end) * 0.5)
+        for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            pressed = (
+                Qt.MouseButton.NoButton
+                if kind == QEvent.Type.MouseButtonRelease
+                else (Qt.MouseButton.LeftButton)
+            )
+            event = QMouseEvent(
+                kind,
+                at,
+                window.canvas.mapToGlobal(at),
+                Qt.MouseButton.LeftButton,
+                pressed,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            QApplication.sendEvent(window.canvas, event)
+        QApplication.processEvents()
+
+    window.editor.select(None)
+    click()  # first click only selects
+    assert opened == []
+    click()  # a second click on the side offers its marks
+    (menu,) = opened
+    assert "This side" in [a.text() for a in menu.actions()]
+    assert "One equal-side mark" in [a.text() for a in menu.actions()]
+
+
+def test_export_dialog_uses_plain_words(window: MainWindow) -> None:
+    from geostudio.io.export import ExportOptions
+    from geostudio.ui.export_dialog import ExportDialog
+
+    dialog = ExportDialog(ExportOptions(), None)
+    assert dialog.windowTitle() == "Save picture"
+    assert dialog.dpi.currentText() == "Print quality (300), recommended"
+    assert "best for Word" in dialog.format.currentText()
+    assert dialog.options().dpi == 300

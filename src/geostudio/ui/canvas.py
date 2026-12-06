@@ -144,6 +144,7 @@ class Canvas(QWidget):
         self.snap = SnapSettings()
         self._snap_marker: Point | None = None
         self._shift = False
+        self._reselected = False
         self._rendering: Rendering | None = None
         self._svg = QSvgRenderer()
         self._drag: Target | None = None
@@ -388,6 +389,9 @@ class Canvas(QWidget):
             self.editor.select(None)
             self._pan_from = position  # dragging empty space pans
             return
+        self._reselected = (
+            self.editor.selected is not None and self.editor.selected.id == target.shape_id
+        )
         self.editor.select(target.shape_id)
         if target.part in ("angle", "side") or (target.part == "label"):
             self.editor.focus_part.emit(target.key if target.part == "label" else target.part)
@@ -486,6 +490,7 @@ class Canvas(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         self._pan_from = None
         preview, original = self._preview, self._original
+        clicked = self._drag if preview is None else None
         self._drag = self._preview = self._original = None
         self._snap_marker = None
         if preview is not None and original is not None and preview != original:
@@ -493,6 +498,10 @@ class Canvas(QWidget):
         else:
             self.refresh()
         self.place_overlays()
+        # Clicking a side or angle of a shape that is already selected offers its marks, so
+        # nobody has to know about right-click.
+        if clicked is not None and clicked.part in ("side", "angle") and self._reselected:
+            self.context_menu(clicked).popup(event.globalPosition().toPoint())
 
     # Zoom, keys and menus ----------------------------------------------------------
 
@@ -540,6 +549,10 @@ class Canvas(QWidget):
         """Right-click menu for the marks on whatever was clicked."""
         menu = QMenu(self)
         shape = self.editor.diagram.shape(target.shape_id)
+        part = target.key if target.part == "label" else target.part
+        heading = {"side": "This side", "angle": "This angle", "vertex": "This corner"}.get(part)
+        if heading and not isinstance(shape, Circle):
+            menu.addSection(heading)
         if isinstance(shape, Circle):
             self._circle_menu(menu, shape)
         elif isinstance(shape, Polygon):
@@ -580,9 +593,9 @@ class Canvas(QWidget):
         for title, style, arcs in (
             ("No angle mark", AngleStyle.NONE, 1),
             ("Single arc", AngleStyle.ARC, 1),
-            ("Double arc", AngleStyle.ARC, 2),
-            ("Triple arc", AngleStyle.ARC, 3),
-            ("Right-angle square", AngleStyle.RIGHT, 1),
+            ("Double arc (for equal angles)", AngleStyle.ARC, 2),
+            ("Triple arc (for equal angles)", AngleStyle.ARC, 3),
+            ("Right angle (little square)", AngleStyle.RIGHT, 1),
         ):
             current = mark.style == style and (style != AngleStyle.ARC or mark.arcs == arcs)
             self._entry(menu, shape_id, title, choose(style, arcs), current)
@@ -590,7 +603,7 @@ class Canvas(QWidget):
         self._entry(
             menu,
             shape_id,
-            "Show angle size",
+            "Show the angle size",
             lambda s: setattr(locate(s), "show_value", not mark.show_value),
             mark.show_value,
         )
@@ -601,10 +614,19 @@ class Canvas(QWidget):
         def put(name: str, value: object) -> Callable[[Any], None]:
             return lambda s: setattr(locate(s), name, value)
 
-        for count, title in enumerate(("No ticks", "1 tick", "2 ticks", "3 ticks")):
+        for count, title in enumerate(
+            (
+                "No equal-side marks",
+                "One equal-side mark",
+                "Two equal-side marks",
+                "Three equal-side marks",
+            )
+        ):
             self._entry(menu, shape_id, title, put("ticks", count), mark.ticks == count)
         menu.addSeparator()
-        for count, title in enumerate(("No arrows", "Arrows >", "Arrows >>", "Arrows >>>")):
+        for count, title in enumerate(
+            ("No parallel arrows", "Parallel arrow >", "Parallel arrows >>", "Parallel arrows >>>")
+        ):
             self._entry(menu, shape_id, title, put("arrows", count), mark.arrows == count)
         menu.addSeparator()
         for style in LineStyle:
@@ -616,7 +638,10 @@ class Canvas(QWidget):
                 mark.line_style == style,
             )
         menu.addSeparator()
-        for title, name in (("Show length", "show_value"), ("Dot at midpoint", "midpoint_dot")):
+        for title, name in (
+            ("Show the length", "show_value"),
+            ("Dot at the middle", "midpoint_dot"),
+        ):
             current = getattr(mark, name)
             self._entry(menu, shape_id, title, put(name, not current), current)
 
@@ -633,7 +658,7 @@ class Canvas(QWidget):
         if part in ("vertex", "angle") and i < shape.count:
             self._angle_entries(menu, shape.id, shape.angles[i], lambda s: s.angles[i])
             dot = shape.vertices[i].dot
-            action("Dot at vertex", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
+            action("Dot at this corner", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
         elif part == "side" and i < shape.count:
             self._line_entries(menu, shape.id, shape.sides[i], lambda s: s.sides[i])
             if shape.count == 3:
