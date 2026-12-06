@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from geostudio.i18n import tr
 from geostudio.model import constraints
 from geostudio.model.annotations import Note
 from geostudio.model.editing import flip, rotate, set_angle, set_side_length
@@ -27,6 +28,7 @@ from geostudio.model.shapes import (
     Triangle,
 )
 from geostudio.model.validation import (
+    NOT_TO_SCALE_TEXTS,
     Issue,
     IssueKind,
     angle_in_degrees,
@@ -38,6 +40,7 @@ from geostudio.ui.fields import check_box, combo_box, text_field
 from geostudio.ui.line_panel import AngleSetupFields, LineFields, ParallelFields
 from geostudio.ui.polygon_panel import PolygonFields
 from geostudio.ui.sections import Section
+from geostudio.ui.translate import translate_tree
 
 NOT_TO_SCALE = "Not drawn to scale"
 
@@ -87,6 +90,7 @@ class PropertyPanel(QScrollArea):
             self._shape_section(layout, shape)
         layout.addStretch()
         self.setWidget(body)
+        translate_tree(body)
         self.verticalScrollBar().setValue(scroll)
 
     # Nothing selected ----------------------------------------------------------------
@@ -95,19 +99,24 @@ class PropertyPanel(QScrollArea):
         diagram = self.editor.diagram
         layout.addWidget(QLabel("<b>Diagram</b>"))
         texts = [note.text for note in diagram.notes]
-        others = [note.text for note in diagram.notes if note.text != NOT_TO_SCALE]
+        others = [
+            note.text for note in diagram.notes if note.text.lower() not in NOT_TO_SCALE_TEXTS
+        ]
 
         def set_notes(to_scale_note: bool, free: str) -> None:
-            notes = [Note(NOT_TO_SCALE)] if to_scale_note else []
+            notes = [Note(tr(NOT_TO_SCALE))] if to_scale_note else []
             if free.strip():
                 notes.append(Note(free.strip()))
             self.editor.set_page(notes, diagram.decimal_separator)
 
-        current = NOT_TO_SCALE in texts
+        current = any(t.lower() in NOT_TO_SCALE_TEXTS for t in texts)
         free = others[0] if others else ""
         layout.addWidget(
             check_box(
-                f'Add "{NOT_TO_SCALE}"', current, lambda on: set_notes(on, free), "not_to_scale"
+                tr('Add "Not drawn to scale"'),
+                current,
+                lambda on: set_notes(on, free),
+                "not_to_scale",
             )
         )
         form = QFormLayout()
@@ -191,7 +200,7 @@ class PropertyPanel(QScrollArea):
         """Warnings for one shape, or for the whole diagram, each with its fixes."""
         found = [i for i in self.editor.issues() if shape_id is None or i.shape_id == shape_id]
         for issue in found:
-            label = QLabel(f"⚠ {issue.message}")
+            label = QLabel(f"⚠ {tr(issue.message)}")
             label.setWordWrap(True)
             label.setObjectName("warning")
             layout.addWidget(label)
@@ -201,7 +210,7 @@ class PropertyPanel(QScrollArea):
                 redraw.clicked.connect(lambda _=False, issue=issue: self._redraw(issue))
                 row.addWidget(redraw)
             if issue.kind != IssueKind.TRIANGLE and issue.kind != IssueKind.ANGLE_SUM:
-                note = QPushButton(f'Add "{NOT_TO_SCALE}"')
+                note = QPushButton('Add "Not drawn to scale"')
                 note.clicked.connect(lambda _=False: self._add_note())
                 row.addWidget(note)
             layout.addLayout(row)
@@ -223,6 +232,6 @@ class PropertyPanel(QScrollArea):
 
     def _add_note(self) -> None:
         diagram = self.editor.diagram
-        if all(note.text != NOT_TO_SCALE for note in diagram.notes):
-            notes = [Note(NOT_TO_SCALE), *diagram.notes]
+        if all(note.text.lower() not in NOT_TO_SCALE_TEXTS for note in diagram.notes):
+            notes = [Note(tr(NOT_TO_SCALE)), *diagram.notes]
             self.editor.set_page(notes, diagram.decimal_separator)

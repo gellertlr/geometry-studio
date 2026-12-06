@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from geostudio import __version__
+from geostudio.i18n import LANGUAGES, language, tr
 from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
@@ -48,6 +49,7 @@ from geostudio.ui.shape_gallery import GalleryPanel, ShapeGallery
 from geostudio.ui.style_dialog import StyleDialog
 from geostudio.ui.theme import apply_theme
 from geostudio.ui.tour import Step, Tour
+from geostudio.ui.translate import translate_tree
 from geostudio.ui.welcome import WelcomeCard
 
 
@@ -182,13 +184,14 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.warning_label)
         self.editor.changed.connect(self._update_actions)
         self.editor.selection_changed.connect(self._update_actions)
-        self.editor.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        self.editor.message.connect(lambda text: self.statusBar().showMessage(tr(text), 8000))
         self._update_actions()
         self.hint_label = QLabel()
         self.statusBar().addWidget(self.hint_label, 1)
         self.editor.selection_changed.connect(self._update_hint)
         self.editor.changed.connect(self._update_hint)
         self._update_hint()
+        translate_tree(self)
 
     def _action(
         self,
@@ -226,6 +229,12 @@ class MainWindow(QMainWindow):
         self.appearance_box.setCurrentIndex(max(0, self.appearance_box.findData(saved)))
         self.appearance_box.activated.connect(lambda _=0: self.set_appearance())
         form.addRow("Colour scheme", self.appearance_box)
+        self.language_box = QComboBox()
+        for code, name in LANGUAGES.items():
+            self.language_box.addItem(name, code)
+        self.language_box.setCurrentIndex(max(0, self.language_box.findData(language())))
+        self.language_box.activated.connect(lambda _=0: self.set_language_choice())
+        form.addRow("Language", self.language_box)
         buttons = QHBoxLayout()
         customise = QPushButton("Customise…")
         customise.clicked.connect(lambda _=False: self.customise_style())
@@ -256,6 +265,16 @@ class MainWindow(QMainWindow):
         button.setToolTip("Snapping, grid and look of the diagram")
         button.setObjectName("settings_button")
         return button
+
+    def set_language_choice(self) -> None:
+        """Remember the language. It is used from the next start, so nothing flickers."""
+        code = str(self.language_box.currentData())
+        if self.settings is not None:
+            self.settings.setValue("language", code)
+        if code != language():
+            self.statusBar().showMessage(
+                tr("Close and open Geometry Studio again to change the language.", code), 10000
+            )
 
     def set_appearance(self) -> None:
         """Switch between the light and dark colour schemes and remember the choice."""
@@ -318,6 +337,7 @@ class MainWindow(QMainWindow):
             ),
         ]
         tour = Tour(self, steps)
+        translate_tree(tour)
         self.tour = tour
         return tour
 
@@ -354,14 +374,15 @@ class MainWindow(QMainWindow):
         if not self.editor.dirty:
             return True
         box = QMessageBox(self)
-        box.setWindowTitle("Unsaved changes")
-        box.setText("Save your changes to this diagram first?")
+        box.setWindowTitle(tr("Unsaved changes"))
+        box.setText(tr("Save your changes to this diagram first?"))
         box.setStandardButtons(
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel
         )
         box.setDefaultButton(QMessageBox.StandardButton.Save)
+        translate_tree(box)
         answer = box.exec()
         if answer == QMessageBox.StandardButton.Save:
             return self.save()
@@ -392,7 +413,7 @@ class MainWindow(QMainWindow):
         try:
             project = load_project(path)
         except ProjectError as error:
-            QMessageBox.warning(self, "Open", str(error))
+            QMessageBox.warning(self, tr("Open"), tr(str(error)))
             return False
         self.editor.load(project, path)
         self._fill_styles()
@@ -425,10 +446,10 @@ class MainWindow(QMainWindow):
         try:
             save_project(path, self.editor.project())
         except OSError as error:
-            QMessageBox.warning(self, "Save", f"Could not save {path.name}: {error}")
+            QMessageBox.warning(self, tr("Save"), tr(f"Could not save {path.name}: {error}"))
             return False
         self.editor.mark_saved(path)
-        self.statusBar().showMessage(f"Saved {path.name}.", 5000)
+        self.statusBar().showMessage(tr(f"Saved {path.name}."), 5000)
         return True
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
@@ -459,6 +480,7 @@ class MainWindow(QMainWindow):
     def customise_style(self) -> None:
         """Open the style dialog and apply the result as "Custom"."""
         dialog = StyleDialog(self.editor.style, self)
+        translate_tree(dialog)
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.chosen() != self.editor.style:
             name = self.editor.style_name
             self.editor.set_style(name if name not in PRESETS else "Custom", dialog.chosen())
@@ -466,7 +488,7 @@ class MainWindow(QMainWindow):
 
     def save_preset(self) -> None:
         """Keep the current style under a name of the user's choice."""
-        name, ok = QInputDialog.getText(self, "Save style", "Name for this style:")
+        name, ok = QInputDialog.getText(self, tr("Save style"), tr("Name for this style:"))
         name = name.strip()
         if ok and name:
             self.store_preset(name)
@@ -474,13 +496,13 @@ class MainWindow(QMainWindow):
     def store_preset(self, name: str) -> None:
         """Save the current style as a preset called `name`."""
         if name in PRESETS:
-            self.statusBar().showMessage("That name belongs to a built-in style.", 8000)
+            self.statusBar().showMessage(tr("That name belongs to a built-in style."), 8000)
             return
         self.custom_presets[name] = self.editor.style
         try:
             save_presets(self.presets_path, self.custom_presets)
         except OSError as error:
-            self.statusBar().showMessage(f"Could not save the style: {error}", 8000)
+            self.statusBar().showMessage(tr(f"Could not save the style: {error}"), 8000)
         self.editor.set_style(name, self.editor.style)
         self._fill_styles()
 
@@ -509,10 +531,11 @@ class MainWindow(QMainWindow):
     def _about(self) -> None:
         QMessageBox.about(
             self,
-            "About Geometry Studio",
+            tr("About Geometry Studio"),
             f"<b>Geometry Studio {__version__}</b><br>"
-            "Print-ready geometry diagrams for maths papers.<br>"
-            "Free software under the MIT licence.",
+            + tr("Print-ready geometry diagrams for maths papers.")
+            + "<br>"
+            + tr("Free software under the MIT licence."),
         )
 
     def _update_hint(self) -> None:
@@ -524,15 +547,15 @@ class MainWindow(QMainWindow):
                 "Drag a blue square to reshape. Drag the shape to move it. "
                 "Right-click a corner or side to add marks. Drag a letter to move it."
             )
-        self.hint_label.setText(text)
+        self.hint_label.setText(tr(text))
 
     def _update_actions(self) -> None:
         name = self.editor.path.name if self.editor.path else "Untitled"
         star = "*" if self.editor.dirty else ""
-        self.setWindowTitle(f"{name}{star} - Geometry Studio")
+        self.setWindowTitle(f"{tr(name)}{star} - Geometry Studio")
         count = len(self.editor.issues())
         plural = "warning" if count == 1 else "warnings"
-        self.warning_label.setText(f"⚠ {count} {plural}  " if count else "")
+        self.warning_label.setText(tr(f"⚠ {count} {plural}") + "  " if count else "")
         self.undo_action.setEnabled(self.editor.history.can_undo)
         self.redo_action.setEnabled(self.editor.history.can_redo)
         self.delete_action.setEnabled(self.editor.selected is not None)
@@ -544,17 +567,18 @@ class MainWindow(QMainWindow):
         try:
             data = clipboard_data(self.editor.diagram, options, self.editor.style)
         except ValueError as error:
-            self.statusBar().showMessage(str(error), 8000)
+            self.statusBar().showMessage(tr(str(error)), 8000)
             return
         QApplication.clipboard().setMimeData(data)
         self.statusBar().showMessage(
-            f"Copied at {options.dpi} DPI. Paste into your document.", 8000
+            tr(f"Copied at {options.dpi} DPI. Paste into your document."), 8000
         )
 
     def export_dialog(self) -> None:
         """Ask for the options and a file name, then export."""
         selected = self.editor.selected
         dialog = ExportDialog(self.export_options, selected.id if selected else None, self)
+        translate_tree(dialog)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self.export_options = dialog.options()
@@ -571,7 +595,9 @@ class MainWindow(QMainWindow):
             self.export_to(path)
 
     def _confirm_overwrite(self, path: Path) -> bool:
-        answer = QMessageBox.question(self, "Export", f"{path.name} already exists. Replace it?")
+        answer = QMessageBox.question(
+            self, tr("Export"), tr(f"{path.name} already exists. Replace it?")
+        )
         return answer == QMessageBox.StandardButton.Yes
 
     def export_to(self, path: Path) -> None:
@@ -579,6 +605,6 @@ class MainWindow(QMainWindow):
         try:
             export(self.editor.diagram, path, self.export_options, self.editor.style)
         except (ValueError, OSError, RuntimeError) as error:
-            QMessageBox.warning(self, "Export failed", str(error))
+            QMessageBox.warning(self, tr("Export failed"), tr(str(error)))
             return
-        self.statusBar().showMessage(f"Saved {path}", 8000)
+        self.statusBar().showMessage(tr(f"Saved {path}"), 8000)

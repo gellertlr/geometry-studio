@@ -5,6 +5,8 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
+from geostudio.i18n import tr
+
 
 class Section(QFrame):
     """A heading button above a body that is shown only while the section is open."""
@@ -18,7 +20,7 @@ class Section(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("card")
-        self.title = title
+        self.title = tr(title)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 8)
         layout.setSpacing(0)

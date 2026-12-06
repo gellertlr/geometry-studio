@@ -7,6 +7,8 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from geostudio.i18n import tr
+
 PADDING = 8  # pixels around the outlined part
 
 
@@ -46,8 +48,8 @@ class Tour(QWidget):
         layout.addWidget(self.title)
         layout.addWidget(self.body)
         row = QHBoxLayout()
-        self.skip = QPushButton("Skip tour")
-        self.back = QPushButton("Back")
+        self.skip = QPushButton(tr("Skip tour"))
+        self.back = QPushButton(tr("Back"))
         self.next = QPushButton("Next")
         self.next.setObjectName("primary")
         self.skip.clicked.connect(lambda _=False: self.end())
@@ -79,12 +81,12 @@ class Tour(QWidget):
         """Show step `number`."""
         self.number = max(0, min(number, len(self.steps) - 1))
         step = self.steps[self.number]
-        self.progress.setText(f"Step {self.number + 1} of {len(self.steps)}")
-        self.title.setText(f"<span style='font-size:14pt; font-weight:600'>{step.title}</span>")
-        self.body.setText(step.text)
+        self.progress.setText(tr(f"Step {self.number + 1} of {len(self.steps)}"))
+        self.title.setText(f"<span style='font-size:14pt; font-weight:600'>{tr(step.title)}</span>")
+        self.body.setText(tr(step.text))
         self.back.setVisible(self.number > 0)
         last = self.number == len(self.steps) - 1
-        self.next.setText("Done" if last else "Next")
+        self.next.setText(tr("Done" if last else "Next"))
         self.skip.setVisible(not last)
         self.card.adjustSize()
         self.hole = self._rect_of(step.target())

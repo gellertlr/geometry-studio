@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from geostudio.i18n import tr
 from geostudio.model.annotations import (
     AngleMark,
     AngleStyle,
@@ -49,7 +50,7 @@ def right_with_altitude() -> Diagram:
     t.sides[0].show_value = True
     t.sides[1].label = "x"
     t.sides[2].show_value = True
-    return Diagram([t], [Note("Not drawn to scale")])
+    return Diagram([t], [Note(tr("Not drawn to scale"))])
 
 
 def exterior_and_tight_angle() -> Diagram:
@@ -105,7 +106,7 @@ def rectangle_with_diagonals() -> Diagram:
     quad.sides[2].label = "5 cm"
     quad.intersection_dot = True
     quad.intersection_label = "T"
-    return Diagram([quad], [Note("Not drawn to scale")])
+    return Diagram([quad], [Note(tr("Not drawn to scale"))])
 
 
 def angle_arrangements() -> Diagram:

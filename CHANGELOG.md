@@ -4,6 +4,11 @@
 
 ### Added
 
+- Afrikaans: choose the language under Settings (applies on the next start). The whole
+  interface, hints, warnings and the "Not drawn to scale" note are translated; anything
+  missing falls back to English.
+- Plainer wording in menus and the Save picture dialog; clicking a side or angle of a selected
+  shape offers its marks.
 - Project skeleton with an empty main window.
 - ruff, mypy and pytest setup, including a check that `model/` and `render/` do not import Qt.
 - GitHub Actions CI for Ubuntu and Windows.

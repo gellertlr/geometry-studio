@@ -8,6 +8,7 @@ from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication
 
 from geostudio import __version__
+from geostudio.i18n import set_language
 from geostudio.ui.app_icon import app_icon
 from geostudio.ui.main_window import MainWindow
 from geostudio.ui.theme import apply_theme
@@ -61,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(app_icon())
     settings = QSettings("GeometryStudio", "GeometryStudio")
     apply_theme(app, str(settings.value("appearance", "auto")))
+    set_language(str(settings.value("language", "en")))
     window = MainWindow(settings=settings)
     window.show()
     if not settings.value("tour_done", False, type=bool):

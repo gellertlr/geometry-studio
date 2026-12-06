@@ -67,6 +67,7 @@ from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
 from geostudio.ui.theme import current
+from geostudio.ui.translate import translate_tree
 
 HANDLE_RADIUS = 5.0  # pixels
 PICK_RADIUS = 8.0  # pixels
@@ -565,6 +566,7 @@ class Canvas(QWidget):
         if menu.actions():
             menu.addSeparator()
         menu.addAction("Delete").triggered.connect(self.editor.delete_selected)
+        translate_tree(menu)
         return menu
 
     def _entry(

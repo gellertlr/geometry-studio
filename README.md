@@ -79,6 +79,12 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 | Copy into Word | *Copy for Word* (Ctrl+C), then paste |
 | Save as a picture file | *Save picture* (Ctrl+E): PNG, SVG or PDF |
 
+## Language
+
+Geometry Studio speaks English and Afrikaans. Pick the language under **Settings** and
+restart the program. Translations live in `src/geostudio/translations/`; to add a language,
+copy `af.py`, translate it and add the code to `LANGUAGES` in `src/geostudio/i18n.py`.
+
 ## Run from source
 
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 if necessary.

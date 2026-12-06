@@ -8,11 +8,13 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+from geostudio.i18n import tr
 from geostudio.model.document import Diagram
 from geostudio.model.formatting import format_number, parse_number
 from geostudio.model.shapes import AngleSetup, AngleSetupKind, Polygon, Triangle
 
 NOT_TO_SCALE = "Not drawn to scale"
+NOT_TO_SCALE_TEXTS = {NOT_TO_SCALE.lower(), tr(NOT_TO_SCALE, "af").lower()}
 LENGTH_TOLERANCE = 0.01  # fraction of the labelled length
 MIN_LENGTH_ERROR = 0.3  # mm
 ANGLE_TOLERANCE = 0.6  # degrees
@@ -62,7 +64,7 @@ def angle_in_degrees(label: str) -> float | None:
 
 def is_drawn_to_scale_declared(diagram: Diagram) -> bool:
     """Whether the diagram already says it is not drawn to scale."""
-    return any(note.text.strip().lower() == NOT_TO_SCALE.lower() for note in diagram.notes)
+    return any(note.text.strip().lower() in NOT_TO_SCALE_TEXTS for note in diagram.notes)
 
 
 def check(diagram: Diagram) -> list[Issue]:
