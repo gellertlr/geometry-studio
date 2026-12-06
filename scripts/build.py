@@ -40,10 +40,15 @@ def version() -> str:
     return found.group(1)
 
 
-def run(command: list[str | Path], **kwargs: object) -> None:
-    """Run a command, echoing it, and stop the build if it fails."""
+def run(command: list[str | Path], timeout: float | None = None, **kwargs: object) -> None:
+    """Run a command, echoing it, and stop the build if it fails or takes too long."""
     print("+", " ".join(str(part) for part in command), flush=True)
-    subprocess.run([str(part) for part in command], check=True, **kwargs)  # type: ignore[call-overload]
+    try:
+        subprocess.run(  # type: ignore[call-overload]
+            [str(part) for part in command], check=True, timeout=timeout, **kwargs
+        )
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"Timed out after {timeout:g} s: {command[0]}") from None
 
 
 def make_icons() -> tuple[Path, Path]:
@@ -104,7 +109,7 @@ def smoke_test(folder: Path) -> None:
     output = WORK / "self-test.png"
     output.unlink(missing_ok=True)
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
-    run([executable(folder), "--self-test", output], env=env)
+    run([executable(folder), "--self-test", output], timeout=120, env=env)
     if not output.exists() or output.stat().st_size < 1000:
         raise SystemExit("Smoke test failed: the built app did not write a PNG.")
     print(f"Smoke test passed ({output.stat().st_size} bytes).")

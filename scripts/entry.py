@@ -10,7 +10,9 @@ if __name__ == "__main__":
     if "--self-test" in sys.argv:
         # A headless check has nothing to tidy up. Skipping Qt's shutdown avoids a crash seen
         # on some Linux machines after the work is done.
-        sys.stdout.flush()
-        sys.stderr.flush()
+        # A windowed Windows program has no console, so these streams can be None.
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                stream.flush()
         os._exit(code)
     sys.exit(code)
