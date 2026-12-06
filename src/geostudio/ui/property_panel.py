@@ -38,6 +38,7 @@ from geostudio.ui.circle_panel import CircleFields
 from geostudio.ui.editor import Editor
 from geostudio.ui.fields import check_box, combo_box, text_field
 from geostudio.ui.line_panel import AngleSetupFields, LineFields, ParallelFields
+from geostudio.ui.look_panel import LookFields
 from geostudio.ui.polygon_panel import PolygonFields
 from geostudio.ui.sections import Section
 from geostudio.ui.translate import translate_tree
@@ -175,6 +176,14 @@ class PropertyPanel(QScrollArea):
             build(section.body_layout)
             section.body_layout.addStretch()
             layout.addWidget(section)
+
+        look = Section(
+            "Look of this shape",
+            "Look of this shape" in self._open,
+            partial(self._remember, "Look of this shape"),
+        )
+        LookFields(self.editor, shape, self.editor.style).build(look.body_layout)
+        layout.addWidget(look)
 
         buttons = QGridLayout()
         turns = (

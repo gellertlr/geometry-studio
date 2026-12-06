@@ -285,3 +285,29 @@ def test_a_wide_new_shape_is_brought_into_view(window: MainWindow) -> None:
     right = window.canvas.to_screen(Point(area.right, area.bottom))
     assert left.x() >= 0
     assert right.x() <= window.canvas.width()
+
+
+def test_a_shape_gets_its_own_look_from_the_panel(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QLineEdit, QPushButton
+
+    from geostudio.model.shapes import TriangleKind
+    from geostudio.ui.sections import Section
+
+    shape = window.editor.add_triangle(TriangleKind.SCALENE)
+    window.panel.rebuild()
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+    field = window.panel.findChild(QLineEdit, "look_line_width")
+    assert field is not None and field.text() == ""
+    field.setText("0,8")
+    field.setModified(True)
+    field.editingFinished.emit()
+    assert window.editor.diagram.shape(shape.id).look == {"line_width": 0.8}
+    assert 'stroke-width="0.8"' in window.canvas._rendering.svg  # type: ignore[union-attr]
+    window.panel.rebuild()
+    reset = window.panel.findChild(QPushButton, "look_reset")
+    assert reset is not None and reset.isEnabled()
+    reset.click()
+    assert window.editor.diagram.shape(shape.id).look == {}
+    window.editor.history.undo()
+    assert window.editor.diagram.shape(shape.id).look == {"line_width": 0.8}

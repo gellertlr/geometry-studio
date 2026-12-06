@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from geostudio.model.geometry import Point, direction
+from geostudio.render.style import Style
 from geostudio.render.text import TextShape
 
 
@@ -52,6 +53,7 @@ class Path:
     dash: tuple[float, ...] = ()
     round_cap: bool = False
     width_factor: float = 1.0  # relative to the style's line width
+    style: Style | None = None  # this shape's own look, if it has one
 
     def bounds(self, line_width: float) -> Bounds:
         """Area covered, including the stroke."""
@@ -67,6 +69,7 @@ class Arc:
     start: float
     sweep: float
     dash: tuple[float, ...] = ()
+    style: Style | None = None
 
     def point_at(self, degrees: float) -> Point:
         """Point of the circle at the given angle."""
@@ -85,6 +88,7 @@ class Ring:
 
     centre: Point
     radius: float
+    style: Style | None = None
 
     def bounds(self, line_width: float) -> Bounds:
         """Area covered, including the stroke."""
@@ -97,6 +101,7 @@ class Dot:
 
     centre: Point
     radius: float
+    style: Style | None = None
 
     def bounds(self, line_width: float) -> Bounds:
         """Area covered."""
@@ -115,6 +120,7 @@ class Text:
     # For an automatically placed label: the direction it may be pushed to clear other drawing.
     # None means the label was placed by hand (or is not a point or side label).
     away: Point | None = None
+    style: Style | None = None
 
     def origin(self) -> Point:
         """Where the left end of the baseline falls."""

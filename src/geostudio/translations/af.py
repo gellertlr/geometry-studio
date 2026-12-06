@@ -64,6 +64,16 @@ EXACT: dict[str, str] = {
     "How the diagram is drawn": "Hoe die diagram geteken word",
     "Colour scheme": "Kleurskema",
     "Language": "Taal",
+    "Look of this shape": "Voorkoms van hierdie vorm",
+    "Leave a box empty to use the same look as the rest of the diagram.": (
+        "Los ’n blokkie leeg om dieselfde voorkoms as die res van die diagram te gebruik."
+    ),
+    "Line thickness (mm)": "Lyndikte (mm)",
+    "Text size (pt)": "Teksgrootte (pt)",
+    "Angle arc size (mm)": "Grootte van hoekboog (mm)",
+    "Equal-side mark length (mm)": "Lengte van merke vir gelyke sye (mm)",
+    "Colour": "Kleur",
+    "Back to the diagram's look": "Terug na die diagram se voorkoms",
     "Untitled": "Titelloos",
     "Close and open Geometry Studio again to change the language.": (
         "Maak Geometry Studio toe en weer oop om die taal te verander."
@@ -524,6 +534,7 @@ EXACT: dict[str, str] = {
 }
 
 PATTERNS: list[tuple[str, str]] = [
+    (r"Choose a value between (.+) and (.+)\.", "Kies ’n waarde tussen {0} en {1}."),
     (r"Triangle ([A-Z']+)", "Driehoek {0}"),
     (r"Square ([A-Z']+)", "Vierkant {0}"),
     (r"Rectangle ([A-Z']+)", "Reghoek {0}"),

@@ -80,6 +80,7 @@ def _stroke(style: Style, dash: tuple[float, ...], round_cap: bool, factor: floa
 
 
 def _element(item: Primitive, style: Style, xy: Callable[[Point], str], area: Bounds) -> str:
+    style = item.style or style
     if isinstance(item, Path):
         data = "M " + " L ".join(xy(p) for p in item.points) + (" Z" if item.closed else "")
         fill = item.fill or "none"

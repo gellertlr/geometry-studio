@@ -58,6 +58,15 @@ PRESETS: dict[str, Style] = {
 }
 
 
+LOOK_KEYS = ("line_width", "colour", "font_size_pt", "arc_radius", "tick_length")
+
+
+def apply_look(style: Style, look: dict[str, Any]) -> Style:
+    """`style` with one shape's overrides applied. Unknown or empty entries are ignored."""
+    values = {k: v for k, v in look.items() if k in LOOK_KEYS and v not in (None, "")}
+    return replace(style, **values) if values else style
+
+
 def style_to_dict(style: Style) -> dict[str, Any]:
     """A JSON-ready dictionary."""
     return asdict(style)

@@ -132,3 +132,20 @@ def test_cramped_angle_label_gets_a_leader_instead_of_drifting_away() -> None:
         i for i in render(diagram).items if isinstance(i, Text) and i.key == "shape1/angle/1"
     )
     assert (label.centre - polygon(diagram).points[1]).length < 25
+
+
+def test_a_shape_can_have_its_own_look() -> None:
+    from dataclasses import replace
+
+    from geostudio.model.shapes import TriangleKind
+    from geostudio.render.style import EXAM, apply_look
+
+    plain = new_triangle("shape1", TriangleKind.SCALENE)
+    special = replace(plain, id="shape2", look={"colour": "#ff0000", "line_width": 0.9})
+    diagram = Diagram([plain, special])
+    svg = render_svg(diagram)
+    assert 'stroke="#ff0000"' in svg and 'stroke-width="0.9"' in svg
+    assert 'stroke="#000000"' in svg  # the other triangle keeps the diagram's look
+    again = from_dict(to_dict(diagram))
+    assert again.shapes[1].look == {"colour": "#ff0000", "line_width": 0.9}
+    assert apply_look(EXAM, {"colour": "", "bogus": 1}) == EXAM

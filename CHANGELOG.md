@@ -4,6 +4,8 @@
 
 ### Added
 
+- Per-shape look: each shape can have its own line thickness, colour, text size, angle arc
+  size and equal-side mark length ("Look of this shape" in the panel). Saved in project files.
 - New shapes that would sit partly outside the window now bring the whole diagram into view.
 - Whole-number boxes line their text up with the other fields.
 - Afrikaans: choose the language under Settings (applies on the next start). The whole
