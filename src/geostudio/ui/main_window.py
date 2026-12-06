@@ -52,6 +52,8 @@ from geostudio.ui.tour import Step, Tour
 from geostudio.ui.translate import translate_tree
 from geostudio.ui.welcome import WelcomeCard
 
+RECENT_LIMIT = 8
+
 
 class MainWindow(QMainWindow):
     """Gallery on the left, canvas in the middle, properties on the right."""
@@ -70,6 +72,7 @@ class MainWindow(QMainWindow):
             presets_path = Path(folder) / "presets.json"
         self.presets_path = presets_path
         self.settings = settings
+        self._recent_here: list[Path] = []
         self._icon_users: list[tuple[QAbstractButton | QAction, str]] = []
         self.custom_presets = load_presets(presets_path)
         self.resize(1300, 720)
@@ -350,6 +353,8 @@ class MainWindow(QMainWindow):
             entry = templates.addAction(name)
             entry.triggered.connect(lambda _=False, make=make: self.new_from_template(make))
         file_menu.addAction(self.open_action)
+        self.recent_menu = file_menu.addMenu("Open &recent")
+        self._refresh_recent()
         file_menu.addSeparator()
         file_menu.addAction(self.save_action)
         file_menu.addAction(self.save_as_action)
@@ -419,7 +424,42 @@ class MainWindow(QMainWindow):
         self.editor.load(project, path)
         self._fill_styles()
         self.canvas.fit()
+        self._remember_recent(path)
         return True
+
+    def recent_files(self) -> list[Path]:
+        """The last few files opened or saved that still exist, newest first."""
+        names: list[str] = [str(p) for p in self._recent_here]
+        if self.settings is not None:
+            stored = self.settings.value("recent", [])
+            if isinstance(stored, str):  # QSettings gives one entry back as plain text
+                stored = [stored]
+            names = [str(p) for p in stored] if isinstance(stored, list) else []
+        return [Path(n) for n in names if Path(n).exists()][:RECENT_LIMIT]
+
+    def _remember_recent(self, path: Path) -> None:
+        path = path.resolve()
+        files = [path] + [p for p in self.recent_files() if p.resolve() != path]
+        files = files[:RECENT_LIMIT]
+        self._recent_here = files
+        if self.settings is not None:
+            self.settings.setValue("recent", [str(p) for p in files])
+        self._refresh_recent()
+
+    def _refresh_recent(self) -> None:
+        self.recent_menu.clear()
+        files = self.recent_files()
+        if not files:
+            empty = self.recent_menu.addAction(tr("No recent files"))
+            empty.setEnabled(False)
+        for path in files:
+            entry = self.recent_menu.addAction(path.name)
+            entry.setToolTip(str(path))
+            entry.triggered.connect(lambda _=False, path=path: self._open_recent(path))
+
+    def _open_recent(self, path: Path) -> None:
+        if self.confirm_discard():
+            self.open_path(path)
 
     def save(self) -> bool:
         """Save to the current file, or ask for one."""
@@ -450,6 +490,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("Save"), tr(f"Could not save {path.name}: {error}"))
             return False
         self.editor.mark_saved(path)
+        self._remember_recent(path)
         self.statusBar().showMessage(tr(f"Saved {path.name}."), 5000)
         return True
 

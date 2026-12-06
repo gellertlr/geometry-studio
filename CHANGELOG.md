@@ -4,6 +4,9 @@
 
 ### Added
 
+- Warnings for circles (radius, diameter, chord and centre-angle labels that do not match the
+  drawing) and for angles between parallel lines that disagree with the drawn transversal.
+- File > Open recent lists the last eight diagrams opened or saved.
 - Per-shape look: each shape can have its own line thickness, colour, text size, angle arc
   size and equal-side mark length ("Look of this shape" in the panel). Saved in project files.
 - New shapes that would sit partly outside the window now bring the whole diagram into view.

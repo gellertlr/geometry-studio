@@ -64,6 +64,8 @@ EXACT: dict[str, str] = {
     "How the diagram is drawn": "Hoe die diagram geteken word",
     "Colour scheme": "Kleurskema",
     "Language": "Taal",
+    "Open &recent": "Maak &onlangse oop",
+    "No recent files": "Geen onlangse lêers nie",
     "Look of this shape": "Voorkoms van hierdie vorm",
     "Leave a box empty to use the same look as the rest of the diagram.": (
         "Los ’n blokkie leeg om dieselfde voorkoms as die res van die diagram te gebruik."
@@ -534,6 +536,26 @@ EXACT: dict[str, str] = {
 }
 
 PATTERNS: list[tuple[str, str]] = [
+    (
+        r"The radius is labelled (.+) but drawn (.+) cm\.",
+        "Die radius is as {0} benoem, maar is {1} cm geteken.",
+    ),
+    (
+        r"The diameter is labelled (.+) but drawn (.+) cm\.",
+        "Die middellyn is as {0} benoem, maar is {1} cm geteken.",
+    ),
+    (
+        r"The chord is labelled (.+) but drawn (.+) cm\.",
+        "Die koord is as {0} benoem, maar is {1} cm geteken.",
+    ),
+    (
+        r"The angle at the centre is labelled (.+) but drawn (.+)°\.",
+        "Die hoek by die middelpunt is as {0} benoem, maar is {1}° geteken.",
+    ),
+    (
+        r"An angle between the parallel lines is labelled (.+) but drawn (.+)°\.",
+        "’n Hoek tussen die ewewydige lyne is as {0} benoem, maar is {1}° geteken.",
+    ),
     (r"Choose a value between (.+) and (.+)\.", "Kies ’n waarde tussen {0} en {1}."),
     (r"Triangle ([A-Z']+)", "Driehoek {0}"),
     (r"Square ([A-Z']+)", "Vierkant {0}"),

@@ -311,3 +311,15 @@ def test_a_shape_gets_its_own_look_from_the_panel(window: MainWindow) -> None:
     assert window.editor.diagram.shape(shape.id).look == {}
     window.editor.history.undo()
     assert window.editor.diagram.shape(shape.id).look == {"line_width": 0.8}
+
+
+def test_recent_files_list_follows_saves_and_opens(window: MainWindow, tmp_path: Path) -> None:
+    first, second = tmp_path / "one.geostudio", tmp_path / "two.geostudio"
+    assert [a.text() for a in window.recent_menu.actions()] == ["No recent files"]
+    window.save_to(first)
+    window.save_to(second)
+    window.open_path(first)
+    names = [a.text() for a in window.recent_menu.actions()]
+    assert names == ["one.geostudio", "two.geostudio"]
+    first.unlink()
+    assert [p.name for p in window.recent_files()] == ["two.geostudio"]
