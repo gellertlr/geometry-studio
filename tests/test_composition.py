@@ -236,3 +236,19 @@ def test_toolbar_controls_reach_the_canvas(window: MainWindow) -> None:
     window.grid_snap.setCurrentIndex(2)
     window.angle_snap.setCurrentIndex(1)
     assert window.canvas.snap == SnapSettings(points=False, grid=5.0, angle=5)
+
+
+def test_a_dragged_end_snaps_onto_a_circles_edge() -> None:
+    from geostudio.model.document import Diagram
+    from geostudio.model.factory import new_circle
+    from geostudio.model.geometry import Point, distance
+    from geostudio.model.snapping import SnapKind, SnapSettings, snap_point
+
+    circle = new_circle("shape1")
+    diagram = Diagram([circle])
+    near = circle.middle + Point(0.0, circle.radius + 0.8)
+    snap = snap_point(near, SnapSettings(), diagram, "other", tolerance=2.0)
+    assert snap.kind == SnapKind.LINE
+    assert abs(distance(snap.point, circle.middle) - circle.radius) < 1e-9
+    far = circle.middle + Point(0.0, circle.radius + 9.0)
+    assert snap_point(far, SnapSettings(), diagram, "other", 2.0).kind == SnapKind.NONE

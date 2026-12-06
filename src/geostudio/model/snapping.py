@@ -42,6 +42,7 @@ def snap_sites(diagram: Diagram, exclude: str) -> tuple[list[Point], list[tuple[
     """Points and lines of every shape except `exclude` that a drag can snap to.
 
     The points are the handles, the middle of each straight piece and circle centres.
+    A circle's edge is a snap site too, but `snap_point` handles it, as it is not straight.
     """
     points: list[Point] = []
     lines: list[tuple[Point, Point]] = []
@@ -78,6 +79,14 @@ def snap_point(
             closer = best is None or distance(foot, point) < distance(best, point)
             if on_piece and distance(foot, point) <= tolerance and closer:
                 best = foot
+        for circle in diagram.shapes:
+            if not isinstance(circle, Circle) or circle.id == exclude:
+                continue
+            away = distance(point, circle.middle)
+            if away > 0 and abs(away - circle.radius) <= tolerance:
+                rim = circle.middle + (point - circle.middle) * (circle.radius / away)
+                if best is None or distance(rim, point) < distance(best, point):
+                    best = rim
         if best is not None:
             return Snap(best, SnapKind.LINE)
     if settings.grid > 0:
