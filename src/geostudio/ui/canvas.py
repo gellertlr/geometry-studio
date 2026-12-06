@@ -247,6 +247,22 @@ class Canvas(QWidget):
         self.update()
         self.place_overlays()
 
+    def fit_if_cut_off(self) -> None:
+        """Refit when part of the diagram is outside the window, for example a new wide shape."""
+        if self._rendering is None:
+            return
+        area = self._rendering.area
+        top_left = self.to_screen(Point(area.left, area.top))
+        bottom_right = self.to_screen(Point(area.right, area.bottom))
+        inside = (
+            top_left.x() >= 0
+            and bottom_right.x() <= self.width()
+            and min(top_left.y(), bottom_right.y()) >= 0
+            and max(top_left.y(), bottom_right.y()) <= self.height()
+        )
+        if not inside:
+            self.fit()
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

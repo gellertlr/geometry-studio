@@ -183,6 +183,7 @@ class MainWindow(QMainWindow):
         self.warning_label = QLabel()
         self.statusBar().addPermanentWidget(self.warning_label)
         self.editor.changed.connect(self._update_actions)
+        self.editor.shape_added.connect(self.canvas.fit_if_cut_off)
         self.editor.selection_changed.connect(self._update_actions)
         self.editor.message.connect(lambda text: self.statusBar().showMessage(tr(text), 8000))
         self._update_actions()

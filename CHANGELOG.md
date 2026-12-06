@@ -4,6 +4,8 @@
 
 ### Added
 
+- New shapes that would sit partly outside the window now bring the whole diagram into view.
+- Whole-number boxes line their text up with the other fields.
 - Afrikaans: choose the language under Settings (applies on the next start). The whole
   interface, hints, warnings and the "Not drawn to scale" note are translated; anything
   missing falls back to English.

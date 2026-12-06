@@ -272,3 +272,16 @@ def test_export_dialog_uses_plain_words(window: MainWindow) -> None:
     assert dialog.dpi.currentText() == "Print quality (300), recommended"
     assert "best for Word" in dialog.format.currentText()
     assert dialog.options().dpi == 300
+
+
+def test_a_wide_new_shape_is_brought_into_view(window: MainWindow) -> None:
+    from geostudio.model.geometry import Point
+    from geostudio.ui.shape_gallery import catalogue
+
+    make = next(m for _, es in catalogue() for t, m in es if t == "Parallel lines")
+    window.editor.add_shape(make)
+    area = window.canvas._rendering.area  # type: ignore[union-attr]
+    left = window.canvas.to_screen(Point(area.left, area.top))
+    right = window.canvas.to_screen(Point(area.right, area.bottom))
+    assert left.x() >= 0
+    assert right.x() <= window.canvas.width()

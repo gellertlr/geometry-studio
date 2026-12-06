@@ -26,6 +26,7 @@ class Editor(QObject):
     changed = Signal()
     selection_changed = Signal()
     message = Signal(str)
+    shape_added = Signal()
     focus_part = Signal(str)  # "angle", "side" or "vertex": what the user clicked
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -127,6 +128,7 @@ class Editor(QObject):
             translate(shape, Point(existing.right + 8 - own.left, existing.bottom - own.bottom))
         self.history.push(AddShape(shape))
         self.select(shape.id)
+        self.shape_added.emit()
         return self.diagram.shape(shape.id)
 
     def add_triangle(self, kind: TriangleKind) -> Shape:

@@ -68,6 +68,8 @@ def count_box(value: int, low: int, high: int, apply: Callable[[int], Any], name
     spin.setObjectName(name)
     spin.setRange(low, high)
     spin.setValue(value)
+    # Keeps the number level with the text in the other boxes.
+    spin.lineEdit().setTextMargins(5, 0, 0, 0)
     # The theme hides the step buttons; the arrow keys and mouse wheel still step.
     spin.setToolTip(f"Type a number from {low} to {high}")
     spin.valueChanged.connect(apply)
