@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2
+## 0.1.3
 
 ### Added
 
@@ -16,6 +16,12 @@
   missing falls back to English.
 - Plainer wording in menus and the Save picture dialog; clicking a side or angle of a selected
   shape offers its marks.
+- Dragged points now snap onto a circle's edge.
+
+## 0.1.2
+
+### Added
+
 - Project skeleton with an empty main window.
 - ruff, mypy and pytest setup, including a check that `model/` and `render/` do not import Qt.
 - GitHub Actions CI for Ubuntu and Windows.
