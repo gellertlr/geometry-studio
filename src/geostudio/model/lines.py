@@ -65,8 +65,8 @@ def single_size(setup: AngleSetup) -> float:
 def sync_single(setup: AngleSetup) -> None:
     """Make a single angle's type and mark follow its size.
 
-    A right angle gets the little square and any other size gets an arc. An angle with no
-    mark stays without one.
+    A marked angle is drawn automatically: the little square at 90° and an arc at any other
+    size. An angle with no mark stays without one.
     """
     if setup.kind != AngleSetupKind.SINGLE:
         return
@@ -74,7 +74,7 @@ def sync_single(setup: AngleSetup) -> None:
     setup.angle_type = angle_type_of(size)
     mark = setup.angles[0]
     if mark.style != AngleStyle.NONE:
-        mark.style = AngleStyle.RIGHT if setup.angle_type == AngleType.RIGHT else AngleStyle.ARC
+        mark.style = AngleStyle.AUTO
 
 
 def set_angle_type(setup: AngleSetup, angle_type: AngleType) -> None:
@@ -260,7 +260,7 @@ def mark_pair(parallels: ParallelSet, kind: PairKind, option: int) -> None:
     for number, index in enumerate(pair_indices(kind, option, parallels.count)):
         # Co-interior angles are supplementary, not equal, so they get different arcs.
         arcs = number + 1 if kind == PairKind.CO_INTERIOR else 1
-        parallels.angles[index] = AngleMark(style=AngleStyle.ARC, arcs=arcs)
+        parallels.angles[index] = AngleMark(style=AngleStyle.AUTO, arcs=arcs)
 
 
 def parallel_handles(parallels: ParallelSet) -> list[Point]:

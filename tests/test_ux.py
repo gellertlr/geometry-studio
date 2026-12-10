@@ -376,3 +376,35 @@ def test_drop_downs_show_a_full_list_and_long_ones_a_scroll_bar(window: MainWind
     long.hidePopup()
     holder.close()
     assert window.language_box.minimumWidth() >= 200
+
+
+def test_ticking_show_size_or_typing_a_label_turns_the_angle_mark_on(
+    window: MainWindow,
+) -> None:
+    from PySide6.QtWidgets import QCheckBox, QLineEdit
+
+    from geostudio.model.annotations import AngleStyle
+    from geostudio.model.shapes import TriangleKind
+    from geostudio.ui.sections import Section
+
+    shape = window.editor.add_triangle(TriangleKind.SCALENE)
+    window.panel.rebuild()
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+    window.panel.rebuild()
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+    assert window.editor.diagram.shape(shape.id).angles[0].style == AngleStyle.NONE
+    box = window.panel.findChild(QCheckBox, "angle0_value")
+    assert box is not None
+    box.setChecked(True)
+    assert window.editor.diagram.shape(shape.id).angles[0].style == AngleStyle.AUTO
+    window.panel.rebuild()
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+    field = window.panel.findChild(QLineEdit, "angle1_label")
+    assert field is not None
+    field.setText("x")
+    field.setModified(True)
+    field.editingFinished.emit()
+    assert window.editor.diagram.shape(shape.id).angles[1].style == AngleStyle.AUTO

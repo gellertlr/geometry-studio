@@ -200,7 +200,10 @@ class Builder:
 
         # The little square is only for a real right angle; any other size gets an arc.
         kind = mark.style
-        if kind == AngleStyle.RIGHT and abs(sweep - 90) > RIGHT_ANGLE_TOLERANCE:
+        if kind == AngleStyle.AUTO:
+            right = abs(sweep - 90) <= RIGHT_ANGLE_TOLERANCE
+            kind = AngleStyle.RIGHT if right else AngleStyle.ARC
+        elif kind == AngleStyle.RIGHT and abs(sweep - 90) > RIGHT_ANGLE_TOLERANCE:
             kind = AngleStyle.ARC
         if kind == AngleStyle.RIGHT:
             size = min(style.right_angle_size, reach * 0.4)
@@ -211,7 +214,7 @@ class Builder:
             self.right_angle(vertex, first, second, size)
             outer = size * 1.2
         elif kind == AngleStyle.ARC:
-            arcs = max(1, min(mark.arcs, 3) if mark.style == AngleStyle.ARC else 1)
+            arcs = max(1, min(mark.arcs, 3) if mark.style != AngleStyle.RIGHT else 1)
             outer = radius + (arcs - 1) * style.arc_spacing
             if mark.fill:
                 steps = max(2, int(sweep / 3))

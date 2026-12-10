@@ -166,14 +166,27 @@ class ShapeFields:
 
         Give the angle's size in `degrees` so that "Right angle" is offered only at 90°.
         """
-        styles = [("None", AngleStyle.NONE), ("Arc", AngleStyle.ARC)]
+        styles = [
+            ("None", AngleStyle.NONE),
+            ("Automatic (arc, square at 90°)", AngleStyle.AUTO),
+            ("Arc", AngleStyle.ARC),
+        ]
         right = degrees is None or abs(degrees - 90) <= 0.05
         if right:
             styles.append(("Right angle", AngleStyle.RIGHT))
-        shown = mark.style if right or mark.style != AngleStyle.RIGHT else AngleStyle.ARC
+        shown = mark.style if right or mark.style != AngleStyle.RIGHT else AngleStyle.AUTO
         form.addRow("Mark", self.choice(styles, locate, "style", shown, f"{name}_style"))
         form.addRow("Arcs", count_box(mark.arcs, 1, 3, self.put(locate, "arcs"), f"{name}_arcs"))
-        form.addRow("Label", self.text(locate, "label", mark.label, f"{name}_label"))
+
+        def set_label(text: str) -> None:
+            def change(shape: Any) -> None:
+                locate(shape).label = text
+                if text.strip():
+                    locate(shape).turn_on()
+
+            self.edit(change)
+
+        form.addRow("Label", text_field(mark.label, set_label, f"{name}_label"))
 
         def set_radius(text: str) -> None:
             def change(shape: Any) -> None:
@@ -183,7 +196,16 @@ class ShapeFields:
 
         radius = "" if mark.radius is None else format_number(mark.radius, 1, self.separator)
         form.addRow("Radius (mm)", text_field(radius, set_radius, f"{name}_radius"))
-        form.addRow(self.check("Show size", locate, "show_value", mark.show_value, f"{name}_value"))
+
+        def set_show_value(on: bool) -> None:
+            def change(shape: Any) -> None:
+                locate(shape).show_value = on
+                if on:
+                    locate(shape).turn_on()
+
+            self.edit(change)
+
+        form.addRow(check_box("Show size", mark.show_value, set_show_value, f"{name}_value"))
         form.addRow(self.check("Shade", locate, "fill", mark.fill, f"{name}_fill"))
 
 

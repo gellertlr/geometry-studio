@@ -37,9 +37,9 @@ def isosceles_find_x() -> Diagram:
     t = new_triangle("shape1", TriangleKind.ISOSCELES)
     t.points = [Point(18, 49.45), Point(0, 0), Point(36, 0)]
     t.sides[0].ticks = t.sides[2].ticks = 1
-    t.angles[0] = AngleMark(style=AngleStyle.ARC, arcs=1, label="40°")
-    t.angles[1] = AngleMark(style=AngleStyle.ARC, arcs=2, label="x")
-    t.angles[2] = AngleMark(style=AngleStyle.ARC, arcs=2)
+    t.angles[0] = AngleMark(style=AngleStyle.AUTO, arcs=1, label="40°")
+    t.angles[1] = AngleMark(style=AngleStyle.AUTO, arcs=2, label="x")
+    t.angles[2] = AngleMark(style=AngleStyle.AUTO, arcs=2)
     return Diagram([t])
 
 
@@ -57,9 +57,9 @@ def exterior_and_tight_angle() -> Diagram:
     """Exterior angle, a leader line, arrows, dashed side and fill."""
     t = new_triangle("shape1", TriangleKind.SCALENE)
     t.points = [Point(70, 14), Point(0, 0), Point(50, 0)]
-    t.angles[1] = AngleMark(style=AngleStyle.ARC, label="2x + 10°")
-    t.angles[2] = AngleMark(style=AngleStyle.ARC, fill=True, show_value=True)
-    t.exterior_angles = [ExteriorAngle(vertex=2, mark=AngleMark(style=AngleStyle.ARC, label="y"))]
+    t.angles[1] = AngleMark(style=AngleStyle.AUTO, label="2x + 10°")
+    t.angles[2] = AngleMark(style=AngleStyle.AUTO, fill=True, show_value=True)
+    t.exterior_angles = [ExteriorAngle(vertex=2, mark=AngleMark(style=AngleStyle.AUTO, label="y"))]
     t.sides[0].arrows = 2
     t.sides[1].line_style = LineStyle.DASHED
     t.sides[2].line_style = LineStyle.DOTTED
@@ -139,7 +139,7 @@ def circle_features() -> Diagram:
     third.show_centre = False
     for corner, label in zip(third.elements[0].angles, ("a", "b", "", ""), strict=True):
         corner.label = label
-        corner.style = AngleStyle.ARC if label else AngleStyle.NONE
+        corner.style = AngleStyle.AUTO if label else AngleStyle.NONE
     fourth = new_circle("shape4", ElementKind.DIAMETER, ElementKind.CHORD, ElementKind.ARC)
     fourth.middle = Point(259, 28)
     fourth.elements[0].mark.show_value = True

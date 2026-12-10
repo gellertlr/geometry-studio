@@ -154,7 +154,7 @@ def new_element(kind: ElementKind, used: set[str] | None = None) -> CircleElemen
         ElementKind.CENTRAL_ANGLE,
         ElementKind.INSCRIBED_ANGLE,
     ):
-        element.angles[0].style = AngleStyle.ARC
+        element.angles[0].style = AngleStyle.AUTO
     return element
 
 
@@ -172,7 +172,7 @@ def new_circle(shape_id: str, *kinds: ElementKind, used: set[str] | None = None)
 
 
 def _arc(label: str = "") -> AngleMark:
-    return AngleMark(style=AngleStyle.ARC, label=label)
+    return AngleMark(style=AngleStyle.AUTO, label=label)
 
 
 def new_angle(
@@ -182,7 +182,7 @@ def new_angle(
     first, vertex, second = next_letters(set(used or ()), 3)
     rays = [Ray(0.0), Ray(TYPE_DEFAULTS[angle_type] % 360)]
     rays[0].end.label, rays[1].end.label = first, second
-    mark = AngleMark(style=AngleStyle.RIGHT) if angle_type == AngleType.RIGHT else _arc()
+    mark = _arc()
     setup = AngleSetup(
         shape_id, AngleSetupKind.SINGLE, Point(0, 0), rays, [mark], angle_type=angle_type
     )

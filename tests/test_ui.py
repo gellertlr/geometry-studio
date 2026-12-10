@@ -242,7 +242,7 @@ def test_context_menus(window: MainWindow, part: str) -> None:
     chosen = actions[-1] if part == "body" else actions[1]
     chosen.trigger()
     if part in ("vertex", "angle"):
-        assert shapes(window)[0].angles[1].style == "arc"
+        assert shapes(window)[0].angles[1].style == "auto"
     elif part == "side":
         assert shapes(window)[0].sides[1].ticks == 1
     else:

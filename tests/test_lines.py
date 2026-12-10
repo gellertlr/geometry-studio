@@ -53,8 +53,7 @@ def assert_valid(setup: AngleSetup) -> None:
         size = sweeps(setup)[0]
         assert 1 - 1e-6 <= size <= 360 + 1e-6
         assert setup.angle_type == angle_type_of(size)
-        right = setup.angles[0].style == AngleStyle.RIGHT
-        assert right == (setup.angle_type == AngleType.RIGHT)
+        assert setup.angles[0].style in (AngleStyle.AUTO, AngleStyle.NONE)
     elif setup.kind == K.ON_LINE:
         assert sum(sweeps(setup)) == pytest.approx(180)
     else:
@@ -127,19 +126,19 @@ def test_typed_angles() -> None:
         set_sector(crossed, 0, 179)
     set_angle_type(single, AngleType.RIGHT)
     assert sweeps(single) == pytest.approx([90])
-    assert single.angles[0].style == AngleStyle.RIGHT
+    assert single.angles[0].style == AngleStyle.AUTO
 
 
 def test_a_single_angle_changes_type_and_mark_with_its_size() -> None:
     angle = new_angle("a")
     expected = [
-        (45, AngleType.ACUTE, AngleStyle.ARC),
-        (90, AngleType.RIGHT, AngleStyle.RIGHT),
-        (120, AngleType.OBTUSE, AngleStyle.ARC),
-        (180, AngleType.STRAIGHT, AngleStyle.ARC),
-        (250, AngleType.REFLEX, AngleStyle.ARC),
-        (360, AngleType.REVOLUTION, AngleStyle.ARC),
-        (90, AngleType.RIGHT, AngleStyle.RIGHT),
+        (45, AngleType.ACUTE, AngleStyle.AUTO),
+        (90, AngleType.RIGHT, AngleStyle.AUTO),
+        (120, AngleType.OBTUSE, AngleStyle.AUTO),
+        (180, AngleType.STRAIGHT, AngleStyle.AUTO),
+        (250, AngleType.REFLEX, AngleStyle.AUTO),
+        (360, AngleType.REVOLUTION, AngleStyle.AUTO),
+        (90, AngleType.RIGHT, AngleStyle.AUTO),
     ]
     for degrees, angle_type, style in expected:
         set_sector(angle, 0, degrees)
@@ -225,9 +224,9 @@ def test_named_pairs_are_geometrically_right(transversal: float) -> None:
 
 def test_pair_presets() -> None:
     shape = new_parallels("p", count=3, pair=PairKind.CORRESPONDING)
-    assert sum(m.style == AngleStyle.ARC for m in shape.angles) == 3
+    assert sum(m.style == AngleStyle.AUTO for m in shape.angles) == 3
     mark_pair(shape, PairKind.CO_INTERIOR, 0)
-    assert sorted(m.arcs for m in shape.angles if m.style == AngleStyle.ARC) == [1, 2]
+    assert sorted(m.arcs for m in shape.angles if m.style == AngleStyle.AUTO) == [1, 2]
 
 
 def test_parallel_crossings_lie_on_their_lines() -> None:

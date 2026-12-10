@@ -12,6 +12,7 @@ class AngleStyle(StrEnum):
     NONE = "none"
     ARC = "arc"
     RIGHT = "right"
+    AUTO = "auto"  # an arc, or the little square when the angle is exactly 90°
 
 
 class Shading(StrEnum):
@@ -52,6 +53,11 @@ class AngleMark:
     label: str = ""
     show_value: bool = False  # label with the measured size when `label` is empty
     offset: Point = field(default_factory=lambda: Point(0.0, 0.0))
+
+    def turn_on(self) -> None:
+        """Give an angle with no mark the automatic one: an arc, or the square at 90°."""
+        if self.style == AngleStyle.NONE:
+            self.style = AngleStyle.AUTO
 
 
 @dataclass
@@ -101,7 +107,7 @@ class ExteriorAngle:
     # True extends the side arriving from the previous vertex, False the side from the next one.
     extend_previous: bool = True
     length: float = 18.0
-    mark: AngleMark = field(default_factory=lambda: AngleMark(style=AngleStyle.ARC))
+    mark: AngleMark = field(default_factory=lambda: AngleMark(style=AngleStyle.AUTO))
 
 
 @dataclass

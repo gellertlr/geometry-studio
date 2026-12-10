@@ -46,7 +46,7 @@ def draw_angle_setup(b: Builder, setup: AngleSetup) -> None:
         if (
             mark.radius is None
             and i % 2 == 1
-            and mark.style == AngleStyle.ARC
+            and mark.style in (AngleStyle.ARC, AngleStyle.AUTO)
             and (_marked(setup.angles[i - 1]) or _marked(setup.angles[(i + 1) % count]))
         ):
             mark = replace(mark, radius=b.style.arc_radius * 1.25)

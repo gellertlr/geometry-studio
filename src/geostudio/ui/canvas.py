@@ -616,21 +616,21 @@ class Canvas(QWidget):
 
         for title, style, arcs in (
             ("No angle mark", AngleStyle.NONE, 1),
-            ("Single arc", AngleStyle.ARC, 1),
+            ("Angle mark (automatic)", AngleStyle.AUTO, 1),
             ("Double arc (for equal angles)", AngleStyle.ARC, 2),
             ("Triple arc (for equal angles)", AngleStyle.ARC, 3),
             ("Right angle (little square)", AngleStyle.RIGHT, 1),
         ):
             if style == AngleStyle.RIGHT and degrees is not None and abs(degrees - 90) > 0.05:
                 continue  # the square is only for a real right angle
-            current = mark.style == style and (style != AngleStyle.ARC or mark.arcs == arcs)
+            current = mark.style == style and (style not in (AngleStyle.ARC,) or mark.arcs == arcs)
             self._entry(menu, shape_id, title, choose(style, arcs), current)
         menu.addSeparator()
         self._entry(
             menu,
             shape_id,
             "Show the angle size",
-            lambda s: setattr(locate(s), "show_value", not mark.show_value),
+            lambda s: _toggle_value(locate(s), not mark.show_value),
             mark.show_value,
         )
 
@@ -764,3 +764,10 @@ class Canvas(QWidget):
             lambda c: setattr(c, "show_centre", not c.show_centre),
             shape.show_centre,
         )
+
+
+def _toggle_value(mark: AngleMark, on: bool) -> None:
+    """Show or hide an angle's size; showing it also turns on a mark that was off."""
+    mark.show_value = on
+    if on:
+        mark.turn_on()
