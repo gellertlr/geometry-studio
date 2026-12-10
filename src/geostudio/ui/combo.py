@@ -14,6 +14,10 @@ class Combo(QComboBox):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setMaxVisibleItems(MOST_SHOWN)
+        # The box may shrink to fit a narrow panel (long choices are cut short in the box
+        # itself); the pop-up below is still wide enough to read every choice in full.
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(8)
 
     def showPopup(self) -> None:  # noqa: N802
         """Open the list, tall enough for every choice when there are not too many.
@@ -21,8 +25,10 @@ class Combo(QComboBox):
         Qt can leave the list a few pixels too short and then shows scroll arrows for the
         difference, so the list is grown until nothing needs scrolling.
         """
-        super().showPopup()
         view = self.view()
+        widest = view.sizeHintForColumn(0) + 2 * view.frameWidth() + 28
+        view.setMinimumWidth(max(self.width(), widest))
+        super().showPopup()
         window = view.window()
         # The little arrow strips Qt adds above and below a long list: the scroll bar does
         # that job, so they are given no height.

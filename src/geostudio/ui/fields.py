@@ -11,6 +11,7 @@ from geostudio.model.formatting import format_number, parse_number
 from geostudio.model.shapes import Polygon, Shape
 from geostudio.ui.combo import Combo
 from geostudio.ui.editor import Editor
+from geostudio.ui.wrap_check import WrapCheckBox
 
 # Finds the object to change inside a (copied) shape.
 Locate = Callable[[Any], Any]
@@ -49,7 +50,7 @@ def lock_while_checked(check: QCheckBox, field: QWidget) -> None:
 
 def check_box(title: str, value: bool, apply: Callable[[bool], Any], name: str) -> QCheckBox:
     """A check box that calls `apply` when toggled."""
-    box = QCheckBox(title)
+    box = WrapCheckBox(title)
     box.setObjectName(name)
     box.setChecked(value)
     box.toggled.connect(apply)
