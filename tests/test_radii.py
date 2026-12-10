@@ -94,7 +94,7 @@ def test_old_files_with_show_radii_load_as_all_radii() -> None:
 def window(tmp_path: Path) -> Iterator[MainWindow]:
     app = create_application([])
     apply_light_theme(app)
-    window = MainWindow(presets_path=tmp_path / "presets.json")
+    window = MainWindow()
     window.resize(1366, 768)
     window.show()
     app.processEvents()

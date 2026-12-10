@@ -19,7 +19,7 @@ from geostudio.ui.theme import apply_light_theme
 def window(tmp_path: Path) -> Iterator[MainWindow]:
     app = create_application([])
     apply_light_theme(app)
-    window = MainWindow(presets_path=tmp_path / "presets.json")
+    window = MainWindow()
     window.resize(1366, 768)
     window.show()
     app.processEvents()

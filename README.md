@@ -75,7 +75,7 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 | Zoom and pan | Mouse wheel; drag empty space or drag with the middle button |
 | Save, open, new | Ctrl+S, Ctrl+O, Ctrl+N (Ctrl+Shift+S saves under a new name). Projects are `.geostudio` files. File > New from template gives ready-made starting points, and File > Open recent reopens your last eight diagrams |
 | Warnings | A label that disagrees with the drawing, angles that do not add up, or an impossible triangle show a warning in the panel with a fix (*Redraw to match* or *Add "Not drawn to scale"*) |
-| Style | Toolbar: Exam, Bold or Colour; *Customise* adjusts widths, colours and sizes; *Save style* keeps your own preset |
+| Look | Settings > *Look of diagram*: Exam, Bold or Colour. Settings > *Colour scheme*: Light or Dark. *Look of this shape* in a shape's panel changes one shape only |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
 | Copy into Word | *Copy for Word* (Ctrl+C), then paste |
 | Save as a picture file | *Save picture* (Ctrl+E): PNG, SVG or PDF |

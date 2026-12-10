@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
+
+from geostudio.ui.panel_style import PanelStyle
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,8 @@ DARK = Colours(
     rose="#e88fab",
 )
 
-MODES = ("auto", "light", "dark")
+_style = PanelStyle()  # kept for the life of the program: Qt does not own it
+MODES = ("light", "dark")
 _current = LIGHT
 
 
@@ -233,18 +235,13 @@ QFrame#floating {{ background: {p.surface}; border: 1px solid {p.line}; border-r
 """
 
 
-def _wants_dark(app: QApplication) -> bool:
-    """Whether the desktop is set to a dark scheme."""
-    return app.styleHints().colorScheme() == Qt.ColorScheme.Dark
-
-
-def apply_theme(app: QApplication, mode: str = "auto") -> Colours:
-    """Use Fusion with the light or dark colours ("auto" follows the desktop)."""
+def apply_theme(app: QApplication, mode: str = "light") -> Colours:
+    """Use Fusion with the light or dark colours. Anything but "dark" (an old "auto") is light."""
     global _current
-    dark = _wants_dark(app) if mode == "auto" else mode == "dark"
+    dark = mode == "dark"
     p = DARK if dark else LIGHT
     _current = p
-    app.setStyle("Fusion")
+    app.setStyle(_style)
     palette = QPalette()
     colours = {
         QPalette.ColorRole.Window: p.background,

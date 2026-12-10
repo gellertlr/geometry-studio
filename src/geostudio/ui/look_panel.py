@@ -8,9 +8,9 @@ from PySide6.QtWidgets import QFormLayout, QLabel, QPushButton, QVBoxLayout
 from geostudio.model.formatting import format_number
 from geostudio.model.shapes import Polygon, Shape
 from geostudio.render.style import Style
+from geostudio.ui.colour_button import ColourButton
 from geostudio.ui.editor import Editor
 from geostudio.ui.fields import ShapeFields, read_number, text_field
-from geostudio.ui.style_dialog import ColourButton
 
 # (key in the shape's `look`, title, smallest and largest sensible value)
 NUMBERS = (

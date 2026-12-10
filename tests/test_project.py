@@ -10,7 +10,6 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
 from samples import SAMPLES
 
 from geostudio.app import create_application
-from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import (
     Project,
     ProjectError,
@@ -100,16 +99,10 @@ def test_straight_line_angles_must_add_to_180() -> None:
 # Style presets ----------------------------------------------------------------------
 
 
-def test_presets_differ_and_round_trip(tmp_path: Path) -> None:
+def test_presets_differ_and_round_trip() -> None:
     assert list(PRESETS) == ["Exam (black & white)", "Bold (projector)", "Colour (worksheet)"]
     assert BOLD.line_width > EXAM.line_width and COLOUR.colour != EXAM.colour
     assert style_from_dict(json.loads(json.dumps(style_to_dict(BOLD)))) == BOLD
-    path = tmp_path / "sub" / "presets.json"
-    save_presets(path, {"Mine": COLOUR})
-    assert load_presets(path) == {"Mine": COLOUR}
-    path.write_text("not json")
-    assert load_presets(path) == {}
-    assert load_presets(tmp_path / "missing.json") == {}
 
 
 def test_each_preset_changes_the_rendering() -> None:
@@ -164,7 +157,7 @@ def test_templates_are_named_and_render() -> None:
 @pytest.fixture
 def window(tmp_path: Path) -> Iterator[MainWindow]:
     app = create_application([])
-    window = MainWindow(presets_path=tmp_path / "presets.json")
+    window = MainWindow()
     window.resize(1366, 768)
     window.show()
     app.processEvents()
@@ -255,17 +248,12 @@ def test_a_template_becomes_an_unsaved_starting_point(window: MainWindow) -> Non
     assert window.editor.dirty
 
 
-def test_style_choice_and_saved_presets(window: MainWindow, tmp_path: Path) -> None:
+def test_style_choice_is_one_of_the_built_in_looks(window: MainWindow) -> None:
+    names = [window.style_box.itemText(i) for i in range(window.style_box.count())]
+    assert names == list(PRESETS)
     window.style_box.setCurrentText("Bold (projector)")
     window.style_box.activated.emit(window.style_box.currentIndex())
     assert window.editor.style == BOLD and window.editor.dirty
-    window.store_preset("Mine")
-    assert "Mine" in load_presets(tmp_path / "presets.json")
-    assert window.style_box.currentText() == "Mine"
-    window.store_preset("Bold (projector)")  # built-in names are refused
-    again = MainWindow(presets_path=tmp_path / "presets.json")
-    assert "Mine" in [again.style_box.itemText(i) for i in range(again.style_box.count())]
-    again.close()
 
 
 def buttons(window: MainWindow) -> list[str]:

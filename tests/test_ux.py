@@ -19,7 +19,7 @@ from geostudio.ui.theme import apply_light_theme
 def window(tmp_path: Path) -> Iterator[MainWindow]:
     app = create_application([])
     apply_light_theme(app)
-    window = MainWindow(presets_path=tmp_path / "presets.json")
+    window = MainWindow()
     window.resize(1366, 768)
     window.show()
     app.processEvents()
@@ -175,10 +175,10 @@ def test_appearance_choice_is_remembered(tmp_path: Path) -> None:
     from PySide6.QtCore import QSettings
 
     settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
-    first = MainWindow(presets_path=tmp_path / "p.json", settings=settings)
+    first = MainWindow(settings=settings)
     first.appearance_box.setCurrentIndex(first.appearance_box.findData("dark"))
     first.set_appearance()
-    second = MainWindow(presets_path=tmp_path / "p.json", settings=settings)
+    second = MainWindow(settings=settings)
     assert second.appearance_box.currentData() == "dark"
     first.appearance_box.setCurrentIndex(first.appearance_box.findData("light"))
     first.set_appearance()  # leave the shared application as it was
@@ -532,3 +532,23 @@ def test_the_drawing_stays_put_when_the_canvas_changes_size(window: MainWindow) 
         QApplication.processEvents()
         after = canvas.to_screen(point)
         assert abs(after.x() - before.x()) < 0.5 and abs(after.y() - before.y()) < 0.5
+
+
+def test_settings_offer_only_light_and_dark_and_no_custom_styles(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QPushButton
+
+    modes = [window.appearance_box.itemData(i) for i in range(window.appearance_box.count())]
+    assert modes == ["light", "dark"]
+    texts = {b.text() for b in window.findChildren(QPushButton)}
+    assert "Customise…" not in texts and "Keep this look…" not in texts
+
+
+def test_an_old_automatic_setting_means_light(tmp_path: Path) -> None:
+    from PySide6.QtCore import QSettings
+
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    settings.setValue("appearance", "auto")
+    window = MainWindow(settings=settings)
+    assert window.appearance_box.currentData() == "light"
+    window.confirm_discard = lambda: True  # type: ignore[method-assign]
+    window.close()

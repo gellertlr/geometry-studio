@@ -1,7 +1,6 @@
 """Take the pictures used in the README. Run: uv run python scripts/screenshots.py"""
 
 import os
-import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -18,7 +17,7 @@ def shoot(mode: str, name: str, template: str | None, section: str = "") -> None
     """Open a fresh window in a colour scheme, optionally on a template, and save it."""
     app = create_application([])
     apply_theme(app, mode)
-    window = MainWindow(presets_path=Path(tempfile.mkdtemp()) / "presets.json")
+    window = MainWindow()
     window.resize(1366, 768)
     window.show()
     app.processEvents()

@@ -18,6 +18,11 @@
 - Drop-down lists show every choice as a plain list (no scroll arrows); a very long list
   gets a scroll bar. The Language box is wider.
 
+### Removed
+
+- Custom styles and user presets ("Customise…", "Keep this look…") and the Automatic colour
+  scheme: Settings offers Light and Dark only. A saved Automatic setting now means Light.
+
 ### Changed
 
 - The home page has no properties panel: it opens on the right when a shape is selected, and

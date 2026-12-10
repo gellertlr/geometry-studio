@@ -52,7 +52,7 @@ def test_the_afrikaans_note_counts_as_not_to_scale() -> None:
 def test_window_is_translated(tmp_path: Path) -> None:
     create_application([])
     set_language("af")
-    window = MainWindow(presets_path=tmp_path / "p.json")
+    window = MainWindow()
     labels = {a.text() for a in window.toolbar.actions()}
     assert "Stoor" in labels
     assert "Kopieer vir Word" in labels
@@ -66,7 +66,7 @@ def test_language_switches_live_both_ways_keeping_the_diagram(tmp_path: Path) ->
     from geostudio.model.shapes import TriangleKind
 
     create_application([])
-    english = MainWindow(presets_path=tmp_path / "p.json")
+    english = MainWindow()
     english.show()
     shape = english.editor.add_triangle(TriangleKind.SCALENE)
     english.editor.edit(lambda s: s.look.update({"colour": "#aa0000"}), shape.id)

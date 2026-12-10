@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt
+from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -14,13 +14,11 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPushButton,
     QSizePolicy,
     QSplitter,
     QToolBar,
@@ -32,7 +30,6 @@ from PySide6.QtWidgets import (
 from geostudio import __version__
 from geostudio.i18n import LANGUAGES, language, set_language, tr
 from geostudio.io.export import ExportOptions, clipboard_data, export
-from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
 from geostudio.model.annotations import Note
 from geostudio.model.document import Diagram
@@ -50,7 +47,6 @@ from geostudio.ui.icons import icon
 from geostudio.ui.property_panel import PropertyPanel
 from geostudio.ui.shape_bar import ShapeBar
 from geostudio.ui.shape_gallery import GalleryPanel, ShapeGallery
-from geostudio.ui.style_dialog import StyleDialog
 from geostudio.ui.theme import apply_theme
 from geostudio.ui.tour import Step, Tour
 from geostudio.ui.translate import translate_tree
@@ -69,23 +65,15 @@ class MainWindow(QMainWindow):
     def __init__(
         self,
         parent: QWidget | None = None,
-        presets_path: Path | None = None,
         settings: QSettings | None = None,
         editor: Editor | None = None,
     ) -> None:
         """`editor` carries a diagram, with its undo history, over from another window."""
         super().__init__(parent)
         self._replaced = False
-        if presets_path is None:
-            folder = QStandardPaths.writableLocation(
-                QStandardPaths.StandardLocation.AppConfigLocation
-            )
-            presets_path = Path(folder) / "presets.json"
-        self.presets_path = presets_path
         self.settings = settings
         self._recent_here: list[Path] = []
         self._icon_users: list[tuple[QAbstractButton | QAction, str]] = []
-        self.custom_presets = load_presets(presets_path)
         self.resize(1300, 720)
         self.editor = editor or Editor(self)
         self.editor.setParent(self)
@@ -242,9 +230,9 @@ class MainWindow(QMainWindow):
         form.addRow("Turn in steps of", self.angle_snap)
         form.addRow("Look of diagram", self.style_box)
         self.appearance_box = Combo()
-        for text, mode in (("Automatic", "auto"), ("Light", "light"), ("Dark", "dark")):
+        for text, mode in (("Light", "light"), ("Dark", "dark")):
             self.appearance_box.addItem(text, mode)
-        saved = str(self.settings.value("appearance", "auto")) if self.settings else "auto"
+        saved = str(self.settings.value("appearance", "light")) if self.settings else "light"
         self.appearance_box.setCurrentIndex(max(0, self.appearance_box.findData(saved)))
         self.appearance_box.activated.connect(lambda _=0: self.set_appearance())
         form.addRow("Colour scheme", self.appearance_box)
@@ -255,14 +243,6 @@ class MainWindow(QMainWindow):
         self.language_box.setCurrentIndex(max(0, self.language_box.findData(language())))
         self.language_box.activated.connect(lambda _=0: self.set_language_choice())
         form.addRow("Language", self.language_box)
-        buttons = QHBoxLayout()
-        customise = QPushButton("Customise…")
-        customise.clicked.connect(lambda _=False: self.customise_style())
-        keep = QPushButton("Keep this look…")
-        keep.clicked.connect(lambda _=False: self.save_preset())
-        buttons.addWidget(customise)
-        buttons.addWidget(keep)
-        form.addRow(buttons)
         hint = QLabel("Hold Shift while dragging to switch snapping off.")
         hint.setObjectName("hint")
         form.addRow(hint)
@@ -362,7 +342,7 @@ class MainWindow(QMainWindow):
         """
         editor = self.editor
         editor.detach()
-        fresh = MainWindow(presets_path=self.presets_path, settings=self.settings, editor=editor)
+        fresh = MainWindow(settings=self.settings, editor=editor)
         fresh.export_options = self.export_options
         fresh._recent_here = self._recent_here
         fresh.snap_action.setChecked(self.snap_action.isChecked())
@@ -613,7 +593,7 @@ class MainWindow(QMainWindow):
     # Styles --------------------------------------------------------------------------
 
     def _styles(self) -> dict[str, Style]:
-        styles = {**PRESETS, **self.custom_presets}
+        styles = dict(PRESETS)
         if self.editor.style_name and self.editor.style_name not in styles:
             styles[self.editor.style_name] = self.editor.style
         return styles
@@ -628,35 +608,6 @@ class MainWindow(QMainWindow):
     def _choose_style(self) -> None:
         name = self.style_box.currentText()
         self.editor.set_style(name, self._styles()[name])
-
-    def customise_style(self) -> None:
-        """Open the style dialog and apply the result as "Custom"."""
-        dialog = StyleDialog(self.editor.style, self)
-        translate_tree(dialog)
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.chosen() != self.editor.style:
-            name = self.editor.style_name
-            self.editor.set_style(name if name not in PRESETS else "Custom", dialog.chosen())
-            self._fill_styles()
-
-    def save_preset(self) -> None:
-        """Keep the current style under a name of the user's choice."""
-        name, ok = QInputDialog.getText(self, tr("Save style"), tr("Name for this style:"))
-        name = name.strip()
-        if ok and name:
-            self.store_preset(name)
-
-    def store_preset(self, name: str) -> None:
-        """Save the current style as a preset called `name`."""
-        if name in PRESETS:
-            self.statusBar().showMessage(tr("That name belongs to a built-in style."), 8000)
-            return
-        self.custom_presets[name] = self.editor.style
-        try:
-            save_presets(self.presets_path, self.custom_presets)
-        except OSError as error:
-            self.statusBar().showMessage(tr(f"Could not save the style: {error}"), 8000)
-        self.editor.set_style(name, self.editor.style)
-        self._fill_styles()
 
     def _duplicate(self) -> None:
         self.editor.duplicate_selected()

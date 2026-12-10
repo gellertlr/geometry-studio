@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     app = create_application(sys.argv)
     app.setWindowIcon(app_icon())
     settings = QSettings("GeometryStudio", "GeometryStudio")
-    apply_theme(app, str(settings.value("appearance", "auto")))
+    apply_theme(app, str(settings.value("appearance", "light")))
     set_language(str(settings.value("language", "en")))
     window = MainWindow(settings=settings)
     window.show()
