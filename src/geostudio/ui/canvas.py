@@ -601,7 +601,12 @@ class Canvas(QWidget):
         item.triggered.connect(lambda _=False: self.editor.edit(change, shape_id))
 
     def _angle_entries(
-        self, menu: QMenu, shape_id: str, mark: AngleMark, locate: Callable[[Any], AngleMark]
+        self,
+        menu: QMenu,
+        shape_id: str,
+        mark: AngleMark,
+        locate: Callable[[Any], AngleMark],
+        degrees: float | None = None,
     ) -> None:
         def choose(style: AngleStyle, arcs: int) -> Callable[[Any], None]:
             def change(shape: Any) -> None:
@@ -616,6 +621,8 @@ class Canvas(QWidget):
             ("Triple arc (for equal angles)", AngleStyle.ARC, 3),
             ("Right angle (little square)", AngleStyle.RIGHT, 1),
         ):
+            if style == AngleStyle.RIGHT and degrees is not None and abs(degrees - 90) > 0.05:
+                continue  # the square is only for a real right angle
             current = mark.style == style and (style != AngleStyle.ARC or mark.arcs == arcs)
             self._entry(menu, shape_id, title, choose(style, arcs), current)
         menu.addSeparator()
@@ -685,7 +692,9 @@ class Canvas(QWidget):
             return lambda s: setattr(s, name, value)
 
         if part in ("vertex", "angle") and i < shape.count:
-            self._angle_entries(menu, shape.id, shape.angles[i], lambda s: s.angles[i])
+            self._angle_entries(
+                menu, shape.id, shape.angles[i], lambda s: s.angles[i], shape.angle(i)
+            )
             dot = shape.vertices[i].dot
             action("Dot at this corner", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
         elif part == "side" and i < shape.count:
@@ -718,7 +727,9 @@ class Canvas(QWidget):
         i = target.index
         part = target.key if target.part == "label" else target.part
         if part == "angle" and not isinstance(shape, LineShape):
-            self._angle_entries(menu, shape.id, shape.angles[i], lambda s: s.angles[i])
+            self._angle_entries(
+                menu, shape.id, shape.angles[i], lambda s: s.angles[i], shape.sector(i)[1]
+            )
         elif part in ("side", "line", "ray"):
             if isinstance(shape, LineShape):
                 self._line_entries(menu, shape.id, shape.mark, lambda s: s.mark)

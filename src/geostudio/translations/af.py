@@ -156,6 +156,7 @@ EXACT: dict[str, str] = {
     "Tangent": "Raaklyn",
     "Sector": "Sektor",
     "Segment": "Segment",
+    "Angle": "Hoek",
     "Central angle": "Middelpuntshoek",
     "Inscribed angle": "Omtrekshoek",
     "Cyclic quadrilateral": "Koordevierhoek",

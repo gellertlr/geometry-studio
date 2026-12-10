@@ -9,12 +9,18 @@ from geostudio.model.annotations import AngleStyle
 from geostudio.model.constraints import ConstraintError
 from geostudio.model.document import Diagram, from_dict, to_dict
 from geostudio.model.editing import angle_sites, flip, handles, move_handle, rotate, translate
-from geostudio.model.factory import new_angle, new_angle_setup, new_line, new_parallels
+from geostudio.model.factory import (
+    new_angle,
+    new_angle_setup,
+    new_line,
+    new_parallels,
+    new_triangle,
+)
 from geostudio.model.geometry import Point, direction, distance
 from geostudio.model.lines import (
-    TYPE_RANGES,
     PairKind,
     add_ray,
+    angle_type_of,
     mark_pair,
     pair_indices,
     pair_options,
@@ -44,8 +50,11 @@ def sweeps(setup: AngleSetup) -> list[float]:
 
 def assert_valid(setup: AngleSetup) -> None:
     if setup.kind == K.SINGLE:
-        low, high = TYPE_RANGES[setup.angle_type]
-        assert low - 1e-6 <= sweeps(setup)[0] <= high + 1e-6
+        size = sweeps(setup)[0]
+        assert 1 - 1e-6 <= size <= 360 + 1e-6
+        assert setup.angle_type == angle_type_of(size)
+        right = setup.angles[0].style == AngleStyle.RIGHT
+        assert right == (setup.angle_type == AngleType.RIGHT)
     elif setup.kind == K.ON_LINE:
         assert sum(sweeps(setup)) == pytest.approx(180)
     else:
@@ -106,8 +115,10 @@ def test_typed_angles() -> None:
     single = new_angle("a", AngleType.OBTUSE)
     set_sector(single, 0, 100)
     assert sweeps(single) == pytest.approx([100])
-    with pytest.raises(ConstraintError, match="obtuse"):
-        set_sector(single, 0, 45)
+    set_sector(single, 0, 45)  # the type follows the size
+    assert single.angle_type == AngleType.ACUTE
+    with pytest.raises(ConstraintError):
+        set_sector(single, 0, 0)
     with pytest.raises(ConstraintError):
         set_sector(line, 0, 179)
     with pytest.raises(ConstraintError):
@@ -117,6 +128,36 @@ def test_typed_angles() -> None:
     set_angle_type(single, AngleType.RIGHT)
     assert sweeps(single) == pytest.approx([90])
     assert single.angles[0].style == AngleStyle.RIGHT
+
+
+def test_a_single_angle_changes_type_and_mark_with_its_size() -> None:
+    angle = new_angle("a")
+    expected = [
+        (45, AngleType.ACUTE, AngleStyle.ARC),
+        (90, AngleType.RIGHT, AngleStyle.RIGHT),
+        (120, AngleType.OBTUSE, AngleStyle.ARC),
+        (180, AngleType.STRAIGHT, AngleStyle.ARC),
+        (250, AngleType.REFLEX, AngleStyle.ARC),
+        (360, AngleType.REVOLUTION, AngleStyle.ARC),
+        (90, AngleType.RIGHT, AngleStyle.RIGHT),
+    ]
+    for degrees, angle_type, style in expected:
+        set_sector(angle, 0, degrees)
+        assert (angle.angle_type, angle.angles[0].style) == (angle_type, style)
+    angle.angles[0].style = AngleStyle.NONE  # no mark stays no mark
+    set_sector(angle, 0, 60)
+    assert angle.angles[0].style == AngleStyle.NONE
+    move_handle(angle, 2, angle.vertex + direction(90) * 30)  # drag the second arm to 90°
+    assert angle.angle_type == AngleType.RIGHT
+
+
+def test_a_square_is_only_drawn_on_a_right_angle() -> None:
+    triangle = new_triangle("t")
+    triangle.angles[0].style = AngleStyle.RIGHT  # not a right angle
+    assert abs(triangle.angle(0) - 90) > 1
+    items = render(Diagram([triangle])).items
+    assert any(isinstance(i, Arc) for i in items)
+    assert not any(isinstance(i, Path) and i.closed is False and len(i.points) == 3 for i in items)
 
 
 @pytest.mark.parametrize("kind", [K.ON_LINE, K.AT_POINT])

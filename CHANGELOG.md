@@ -2,6 +2,12 @@
 
 ## 0.1.4
 
+### Added
+
+- One **Angle** in the shape list instead of six: its type follows its size, and the little
+  square appears by itself at exactly 90°. A right-angle mark is only offered (and only drawn)
+  on a real right angle, for every shape.
+
 ### Changed
 
 - Parallel arrows and equal-side marks now go on every side the shape's type pairs together

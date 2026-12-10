@@ -15,7 +15,6 @@ from geostudio.model.lines import (
     mark_pair,
     pair_options,
     remove_ray,
-    set_angle_type,
     set_parallel_angle,
     set_sector,
     set_transversal,
@@ -24,7 +23,6 @@ from geostudio.model.shapes import (
     MAX_PARALLELS,
     AngleSetup,
     AngleSetupKind,
-    AngleType,
     LineKind,
     LineShape,
     ParallelSet,
@@ -57,7 +55,7 @@ class AngleSetupFields(ShapeFields):
     def title(self) -> str:
         """Heading."""
         if self.shape.kind == AngleSetupKind.SINGLE:
-            return f"{self.shape.angle_type.value.title()} angle"
+            return "Angle"
         return SETUP_NAMES[self.shape.kind]
 
     def tabs(self) -> list[tuple[str, Any]]:
@@ -80,16 +78,6 @@ class AngleSetupFields(ShapeFields):
         """Type, exact angles and the vertex."""
         setup = self.shape
         form = QFormLayout()
-        if setup.kind == AngleSetupKind.SINGLE:
-            form.addRow(
-                "Type",
-                combo_box(
-                    [(t.value.title(), t) for t in AngleType],
-                    setup.angle_type,
-                    lambda t: self.edit(lambda s: set_angle_type(s, t)),
-                    "angle_type",
-                ),
-            )
         form.addRow(
             "Vertex label",
             self.text(lambda s: s.vertex_mark, "label", setup.vertex_mark.label, "vertex_label"),
@@ -123,7 +111,9 @@ class AngleSetupFields(ShapeFields):
         """Markings of each angle."""
         for i, mark in enumerate(self.shape.angles):
             box = QGroupBox(self._sector_name(i))
-            self.angle_mark(QFormLayout(box), mark, item("angles", i), f"angle{i}")
+            self.angle_mark(
+                QFormLayout(box), mark, item("angles", i), f"angle{i}", self.shape.sector(i)[1]
+            )
             layout.addWidget(box)
 
     def arm_tab(self, layout: QVBoxLayout) -> None:
@@ -258,7 +248,9 @@ class ParallelFields(ShapeFields):
                     decimals=1,
                 ),
             )
-            self.angle_mark(form, mark, item("angles", index), f"angle{index}")
+            self.angle_mark(
+                form, mark, item("angles", index), f"angle{index}", self.shape.sector(index)[1]
+            )
             layout.addWidget(box)
 
     def line_tab(self, layout: QVBoxLayout) -> None:

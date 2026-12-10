@@ -153,14 +153,24 @@ class ShapeFields:
             self.choice(LINE_CHOICES, locate, "line_style", mark.line_style, f"{name}_style"),
         )
 
-    def angle_mark(self, form: QFormLayout, mark: AngleMark, locate: Locate, name: str) -> None:
-        """All the fields of an angle marking."""
-        styles = [
-            ("None", AngleStyle.NONE),
-            ("Arc", AngleStyle.ARC),
-            ("Right angle", AngleStyle.RIGHT),
-        ]
-        form.addRow("Mark", self.choice(styles, locate, "style", mark.style, f"{name}_style"))
+    def angle_mark(
+        self,
+        form: QFormLayout,
+        mark: AngleMark,
+        locate: Locate,
+        name: str,
+        degrees: float | None = None,
+    ) -> None:
+        """All the fields of an angle marking.
+
+        Give the angle's size in `degrees` so that "Right angle" is offered only at 90°.
+        """
+        styles = [("None", AngleStyle.NONE), ("Arc", AngleStyle.ARC)]
+        right = degrees is None or abs(degrees - 90) <= 0.05
+        if right:
+            styles.append(("Right angle", AngleStyle.RIGHT))
+        shown = mark.style if right or mark.style != AngleStyle.RIGHT else AngleStyle.ARC
+        form.addRow("Mark", self.choice(styles, locate, "style", shown, f"{name}_style"))
         form.addRow("Arcs", count_box(mark.arcs, 1, 3, self.put(locate, "arcs"), f"{name}_arcs"))
         form.addRow("Label", self.text(locate, "label", mark.label, f"{name}_label"))
 

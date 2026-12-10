@@ -16,6 +16,8 @@ from geostudio.render.primitives import Arc, Dot, Path, Primitive, Text
 from geostudio.render.style import Style
 from geostudio.render.text import TextShape, italic_runs, shape_text
 
+RIGHT_ANGLE_TOLERANCE = 0.5  # degrees; a square is drawn only this close to 90°
+
 
 class Builder:
     """Collects primitives in drawing order: fills, lines, then labels."""
@@ -196,7 +198,11 @@ class Builder:
         outer = radius
         first, second = vertex + direction(start), vertex + direction(start + sweep)
 
-        if mark.style == AngleStyle.RIGHT:
+        # The little square is only for a real right angle; any other size gets an arc.
+        kind = mark.style
+        if kind == AngleStyle.RIGHT and abs(sweep - 90) > RIGHT_ANGLE_TOLERANCE:
+            kind = AngleStyle.ARC
+        if kind == AngleStyle.RIGHT:
             size = min(style.right_angle_size, reach * 0.4)
             if mark.fill:
                 u, v = direction(start) * size, direction(start + sweep) * size
@@ -204,8 +210,8 @@ class Builder:
                 self.shade(corners, Shading.GREY)
             self.right_angle(vertex, first, second, size)
             outer = size * 1.2
-        elif mark.style == AngleStyle.ARC:
-            arcs = max(1, min(mark.arcs, 3))
+        elif kind == AngleStyle.ARC:
+            arcs = max(1, min(mark.arcs, 3) if mark.style == AngleStyle.ARC else 1)
             outer = radius + (arcs - 1) * style.arc_spacing
             if mark.fill:
                 steps = max(2, int(sweep / 3))
@@ -219,7 +225,7 @@ class Builder:
         if not label:
             return
         text = self.maths_text(label)
-        first_radius = outer if mark.style != AngleStyle.NONE else radius * 0.4
+        first_radius = outer if kind != AngleStyle.NONE else radius * 0.4
         centre = place_in_angle(vertex, start, sweep, text, first_radius, polygon, style.label_gap)
         if centre is None:
             centre = self._leader(vertex, start, sweep, outer, text)

@@ -88,9 +88,7 @@ def _line(kind: LineKind, shape_id: str, used: set[str]) -> Shape:
 
 
 def _lines_and_angles() -> list[tuple[str, Maker]]:
-    entries: list[tuple[str, Maker]] = [
-        (f"{t.value.title()} angle", partial(_angle, t)) for t in AngleType
-    ]
+    entries: list[tuple[str, Maker]] = [("Angle", partial(_angle, AngleType.ACUTE))]
     entries += [(title, partial(_setup, kind)) for kind, title in SETUP_NAMES.items()]
     entries += [
         ("Parallel lines", partial(_parallels, 2, None)),

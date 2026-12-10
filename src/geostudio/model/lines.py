@@ -40,12 +40,48 @@ TYPE_DEFAULTS: dict[AngleType, float] = {
 # Angle setups ------------------------------------------------------------------------
 
 
+MIN_SINGLE = 1.0  # smallest single angle, degrees
+RIGHT_TOLERANCE = 0.05  # how close to 90° still counts as a right angle
+
+
+def angle_type_of(degrees: float) -> AngleType:
+    """What a single angle of this size is called."""
+    if abs(degrees - 90) <= RIGHT_TOLERANCE:
+        return AngleType.RIGHT
+    if abs(degrees - 180) <= RIGHT_TOLERANCE:
+        return AngleType.STRAIGHT
+    if degrees >= 360 - RIGHT_TOLERANCE:
+        return AngleType.REVOLUTION
+    if degrees < 90:
+        return AngleType.ACUTE
+    return AngleType.OBTUSE if degrees < 180 else AngleType.REFLEX
+
+
+def single_size(setup: AngleSetup) -> float:
+    """Size of a single angle in degrees. A full turn is 360 rather than 0."""
+    return setup.sector(0)[1]
+
+
+def sync_single(setup: AngleSetup) -> None:
+    """Make a single angle's type and mark follow its size.
+
+    A right angle gets the little square and any other size gets an arc. An angle with no
+    mark stays without one.
+    """
+    if setup.kind != AngleSetupKind.SINGLE:
+        return
+    size = single_size(setup)
+    setup.angle_type = angle_type_of(size)
+    mark = setup.angles[0]
+    if mark.style != AngleStyle.NONE:
+        mark.style = AngleStyle.RIGHT if setup.angle_type == AngleType.RIGHT else AngleStyle.ARC
+
+
 def set_angle_type(setup: AngleSetup, angle_type: AngleType) -> None:
-    """Change what a single angle is held to."""
+    """Give a single angle the usual size for a type. The type then follows the size."""
     setup.angle_type = angle_type
     setup.rays[1].heading = (setup.rays[0].heading + TYPE_DEFAULTS[angle_type]) % 360
-    mark = setup.angles[0]
-    mark.style = AngleStyle.RIGHT if angle_type == AngleType.RIGHT else AngleStyle.ARC
+    sync_single(setup)
 
 
 def move_ray(setup: AngleSetup, index: int, target: Point) -> None:
@@ -65,12 +101,13 @@ def move_ray(setup: AngleSetup, index: int, target: Point) -> None:
         if index == 0:
             _turn_all(setup, wanted - ray.heading)
         else:
-            low, high = TYPE_RANGES[setup.angle_type]
             size = (wanted - setup.rays[0].heading) % 360
-            # Stay at whichever limit is nearer when dragged out of range.
-            if not low <= size <= high:
-                size = min((low, high), key=lambda limit: abs((size - limit + 180) % 360 - 180))
+            if size < MIN_SINGLE:  # dragged onto the first arm: keep a small gap
+                size = MIN_SINGLE if size < 180 else 360 - MIN_SINGLE
             ray.heading = (setup.rays[0].heading + size) % 360
+            setup.rays[index].length = arm.length
+            sync_single(setup)
+            return
     elif kind == AngleSetupKind.ON_LINE and index in (0, len(setup.rays) - 1):
         _turn_all(setup, wanted - ray.heading)
     else:
@@ -112,12 +149,10 @@ def set_sector(setup: AngleSetup, index: int, degrees: float) -> None:
     if kind == AngleSetupKind.PERPENDICULAR:
         raise ConstraintError("Perpendicular lines always meet at 90°.")
     if kind == AngleSetupKind.SINGLE:
-        low, high = TYPE_RANGES[setup.angle_type]
-        if not low - 1e-9 <= degrees <= high + 1e-9:
-            span = f"{low:g}°" if low == high else f"between {low:g}° and {high:g}°"
-            article = "An" if setup.angle_type[0] in "ao" else "A"
-            raise ConstraintError(f"{article} {setup.angle_type} angle must be {span}.")
+        if not MIN_SINGLE - 1e-9 <= degrees <= 360 + 1e-9:
+            raise ConstraintError("The angle must be between 1° and 360°.")
         setup.rays[1].heading = (setup.rays[0].heading + degrees) % 360
+        sync_single(setup)
         return
     if kind == AngleSetupKind.VERTICALLY_OPPOSITE:
         if not MIN_GAP <= degrees <= 180 - MIN_GAP:

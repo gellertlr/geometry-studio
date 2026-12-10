@@ -232,7 +232,9 @@ class PolygonFields(ShapeFields):
         """Interior angle markings."""
         for i, mark in enumerate(self.shape.angles):
             box = QGroupBox(f"∠{self.names[i]}")
-            self.angle_mark(QFormLayout(box), mark, item("angles", i), f"angle{i}")
+            self.angle_mark(
+                QFormLayout(box), mark, item("angles", i), f"angle{i}", self.shape.angle(i)
+            )
             layout.addWidget(box)
 
     def side_put(self, index: int, attribute: str) -> Callable[[Any], None]:
