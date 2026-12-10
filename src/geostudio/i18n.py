@@ -5,10 +5,11 @@ catalogue and returns it unchanged if there is no translation, so a missing entr
 English instead of failing. This module has no Qt in it, so the model can use it too.
 """
 
-import importlib
 import re
 from functools import cache
 from types import ModuleType
+
+from geostudio.translations import af
 
 LANGUAGES = {"en": "English", "af": "Afrikaans"}
 DEFAULT_LANGUAGE = "en"
@@ -27,11 +28,12 @@ def set_language(code: str) -> None:
     _language = code if code in LANGUAGES else DEFAULT_LANGUAGE
 
 
-@cache
+# Imported by name, not looked up at run time, so that the packaged app includes them.
+CATALOGUES: dict[str, ModuleType] = {"af": af}
+
+
 def _catalogue(code: str) -> ModuleType | None:
-    if code == DEFAULT_LANGUAGE:
-        return None
-    return importlib.import_module(f"geostudio.translations.{code}")
+    return CATALOGUES.get(code)
 
 
 @cache
