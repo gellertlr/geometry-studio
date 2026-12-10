@@ -116,7 +116,7 @@ def _element(b: Builder, circle: Circle, number: int, element: CircleElement) ->
         # Label one half so that it does not sit on the centre.
         label = mark.label
         if not label and mark.show_value:
-            label = format_length(radius * 2, b.separator)
+            label = format_length(radius * 2, b.separator, b.whole)
         if label:
             b.along_label(
                 label, midpoint(centre, rim[0]), (rim[0] - other).unit(), upper, mark, 0.0, key

@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Whole numbers only** (first section of every shape's panel): lengths in whole centimetres
+  and angles in whole degrees, for simpler grade 7-9 diagrams. Ticking it rounds the shape in
+  one undoable step, typed values are rounded, a dropped handle lands on whole numbers, and
+  computed labels are written without decimals. A triangle with whole sides cannot always have
+  whole angles; those are shown rounded.
 - The angle mark is automatic: an arc, or the little square at exactly 90°. Turning on an
   angle (choosing a mark, ticking Show size or typing a label) gives it this mark.
 - Regular polygons: choose which radii to draw, one by one (or All / None). The angle at the

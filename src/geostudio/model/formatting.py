@@ -13,9 +13,16 @@ def format_number(value: float, decimals: int = 1, separator: str = DEFAULT_SEPA
     return text.replace(".", separator)
 
 
-def format_length(millimetres: float, separator: str = DEFAULT_SEPARATOR) -> str:
+def format_length(
+    millimetres: float, separator: str = DEFAULT_SEPARATOR, whole: bool = False
+) -> str:
     """A measured length as it is written on a diagram, in centimetres."""
-    return f"{format_number(millimetres / 10, 1, separator)} cm"
+    return f"{format_number(millimetres / 10, 0 if whole else 1, separator)} cm"
+
+
+def format_angle(degrees: float, separator: str = DEFAULT_SEPARATOR, whole: bool = False) -> str:
+    """A measured angle as it is written on a diagram."""
+    return f"{format_number(degrees, 0 if whole else 1, separator)}°"
 
 
 def parse_number(text: str) -> float:

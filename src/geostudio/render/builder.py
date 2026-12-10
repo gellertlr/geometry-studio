@@ -2,7 +2,7 @@
 
 from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.document import Diagram
-from geostudio.model.formatting import format_length, format_number
+from geostudio.model.formatting import format_angle, format_length
 from geostudio.model.geometry import (
     Point,
     direction,
@@ -24,6 +24,7 @@ class Builder:
     def __init__(self, diagram: Diagram, style: Style) -> None:
         self.style = style
         self.separator = diagram.decimal_separator
+        self.whole = False  # the shape being drawn shows whole numbers only
         self.fills: list[Primitive] = []
         self.lines: list[Primitive] = []
         self.labels: list[Primitive] = []
@@ -147,7 +148,7 @@ class Builder:
 
         label = mark.label
         if not label and mark.show_value:
-            label = format_length(distance(start, end), self.separator)
+            label = format_length(distance(start, end), self.separator, self.whole)
         if label:
             clearance = style.tick_length / 2 if mark.ticks or mark.arrows else 0.0
             self.along_label(label, middle, along, outward, mark, clearance, key)
@@ -192,7 +193,7 @@ class Builder:
         style = self.style
         label = mark.label
         if not label and mark.show_value:
-            label = f"{format_number(sweep, 1, self.separator)}°"
+            label = format_angle(sweep, self.separator, self.whole)
         radius = min(mark.radius or style.arc_radius, reach * 0.45)
         outer = radius
         first, second = vertex + direction(start), vertex + direction(start + sweep)

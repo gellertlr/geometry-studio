@@ -95,6 +95,7 @@ class ShapeFields:
         self.editor = editor
         self.shape_id = shape.id
         self.separator = editor.diagram.decimal_separator
+        self.whole = shape.whole_numbers
 
     def edit(self, change: Callable[[Any], None]) -> None:
         """Apply an undoable change to the shape."""
@@ -140,9 +141,15 @@ class ShapeFields:
 
         def commit(text: str) -> None:
             cleaned = text.rstrip("° ")
-            self.edit(lambda shape: apply(shape, read_number(cleaned)))
 
-        return text_field(format_number(value, decimals, self.separator), commit, name)
+            def change(shape: Any) -> None:
+                number = read_number(cleaned)
+                apply(shape, float(round(number)) if self.whole else number)
+
+            self.edit(change)
+
+        shown = format_number(value, 0 if self.whole else decimals, self.separator)
+        return text_field(shown, commit, name)
 
     def line_mark(self, form: QFormLayout, mark: SideMark, locate: Locate, name: str) -> None:
         """Label, ticks, arrows and style of a line."""

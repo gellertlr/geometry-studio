@@ -64,6 +64,7 @@ from geostudio.model.snapping import (
     snap_point,
     snap_turn,
 )
+from geostudio.model.whole import make_whole
 from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
@@ -513,6 +514,9 @@ class Canvas(QWidget):
         self._drag = self._preview = self._original = None
         self._snap_marker = None
         if preview is not None and original is not None and preview != original:
+            if preview.whole_numbers:  # a dropped handle lands on whole numbers
+                preview = copy.deepcopy(preview)
+                make_whole(preview)
             self.editor.history.push(ReplaceShape(original, preview))
         else:
             self.refresh()

@@ -64,6 +64,10 @@ EXACT: dict[str, str] = {
     "How the diagram is drawn": "Hoe die diagram geteken word",
     "Colour scheme": "Kleurskema",
     "Language": "Taal",
+    "Whole numbers only": "Net heelgetalle",
+    "Lengths in whole centimetres and angles in whole degrees, where the shape allows.": (
+        "Lengtes in heel sentimeter en hoeke in hele grade, waar die vorm dit toelaat."
+    ),
     "Needs an equal side: attach the shape to a square or rectangle.": (
         "Het ’n gelyke sy nodig: heg die vorm aan ’n vierkant of reghoek vas."
     ),

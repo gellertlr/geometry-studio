@@ -35,6 +35,7 @@ class Polygon:
     exterior_angles: list[ExteriorAngle] = field(default_factory=list)
     shading: Shading = Shading.NONE
     look: dict[str, Any] = field(default_factory=dict)  # per-shape overrides of the style
+    whole_numbers: bool = False  # lengths in whole cm, angles in whole degrees
 
     def __post_init__(self) -> None:
         self.pad_marks()
@@ -266,6 +267,7 @@ class Circle:
     centre_mark: VertexMark = field(default_factory=VertexMark)
     elements: list[CircleElement] = field(default_factory=list)
     look: dict[str, Any] = field(default_factory=dict)  # per-shape overrides of the style
+    whole_numbers: bool = False  # lengths in whole cm, angles in whole degrees
 
     def point_at(self, degrees: float) -> Point:
         """Point of the circumference."""
@@ -324,6 +326,7 @@ class AngleSetup:
     vertex_mark: VertexMark = field(default_factory=VertexMark)
     angle_type: AngleType = AngleType.ACUTE  # used by a single angle
     look: dict[str, Any] = field(default_factory=dict)  # per-shape overrides of the style
+    whole_numbers: bool = False  # lengths in whole cm, angles in whole degrees
 
     def __post_init__(self) -> None:
         _pad(self.angles, self.sector_count, AngleMark)
@@ -381,6 +384,7 @@ class ParallelSet:
     angles: list[AngleMark] = field(default_factory=list)
     lines: list[SideMark] = field(default_factory=list)  # parallels, then the transversal
     look: dict[str, Any] = field(default_factory=dict)  # per-shape overrides of the style
+    whole_numbers: bool = False  # lengths in whole cm, angles in whole degrees
 
     def __post_init__(self) -> None:
         self.pad_marks()
@@ -459,6 +463,7 @@ class LineShape:
     ends: list[VertexMark] = field(default_factory=list)
     mark: SideMark = field(default_factory=SideMark)
     look: dict[str, Any] = field(default_factory=dict)  # per-shape overrides of the style
+    whole_numbers: bool = False  # lengths in whole cm, angles in whole degrees
 
     def __post_init__(self) -> None:
         _pad(self.ends, 2, VertexMark)

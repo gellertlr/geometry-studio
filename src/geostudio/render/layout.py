@@ -20,6 +20,7 @@ def layout(diagram: Diagram, style: Style) -> list[Primitive]:
     for shape in diagram.shapes:
         own = apply_look(style, shape.look)
         builder.style = own
+        builder.whole = shape.whole_numbers
         counts = (len(builder.fills), len(builder.lines), len(builder.labels))
         if isinstance(shape, Circle):
             draw_circle(builder, shape)
@@ -34,6 +35,7 @@ def layout(diagram: Diagram, style: Style) -> list[Primitive]:
         if own != style:
             _tag(builder, counts, own)
     builder.style = style
+    builder.whole = False
     _notes(builder, diagram)
     drawn = [*builder.lines, *builder.labels]
     moved = avoid_collisions(drawn, style.line_width)

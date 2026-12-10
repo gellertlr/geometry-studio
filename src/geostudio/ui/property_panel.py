@@ -40,6 +40,7 @@ from geostudio.ui.look_panel import LookFields
 from geostudio.ui.polygon_panel import PolygonFields
 from geostudio.ui.sections import Section
 from geostudio.ui.translate import translate_tree
+from geostudio.ui.whole_box import add_whole_box
 
 NOT_TO_SCALE = "Not drawn to scale"
 SECTION_TONES = ("teal", "violet", "green", "rose")
@@ -140,6 +141,8 @@ class PropertyPanel(QScrollArea):
             tone = SECTION_TONES[number % len(SECTION_TONES)]
             section = Section(name, opened, partial(self._remember, name), tone=tone)
             build(section.body_layout)
+            if number == 0:
+                add_whole_box(self.editor, shape, section.body_layout)
             section.body_layout.addStretch()
             layout.addWidget(section)
 

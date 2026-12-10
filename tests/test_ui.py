@@ -27,6 +27,7 @@ from geostudio.model.editing import rotate
 from geostudio.model.geometry import Point, direction, distance
 from geostudio.model.lines import PairKind, pair_indices
 from geostudio.model.shapes import ElementKind, TriangleKind
+from geostudio.model.whole import set_whole_numbers
 from geostudio.render.primitives import Text
 from geostudio.render.svg import render
 from geostudio.ui.canvas import Target, label_mark
@@ -467,3 +468,15 @@ def test_arm_panel(window: MainWindow) -> None:
     find(window, QPushButton, "remove_ray1").click()
     settle()
     assert len(shape(window).rays) == 3
+
+
+def test_dropping_a_handle_lands_on_whole_numbers(window: MainWindow) -> None:
+    triangle = add(window, TriangleKind.SCALENE)
+    window.editor.edit(lambda s: set_whole_numbers(s, True), triangle.id)
+    settle()
+    corner = shape(window).points[2]
+    start = window.canvas.to_screen(corner)
+    drag(window, start, start + QPointF(97.0, -61.0))
+    dropped = shape(window)
+    assert dropped.points[2] != corner  # it really moved
+    assert all(abs(length - round(length / 10) * 10) < 0.1 for length in dropped.side_lengths())

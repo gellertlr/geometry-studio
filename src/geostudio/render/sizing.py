@@ -38,7 +38,9 @@ def scaled(diagram: Diagram, factor: float) -> Diagram:
             continue
         for index, side in enumerate(shape.sides):
             if side.show_value and not side.label:
-                side.label = format_length(shape.side_length(index), separator)
+                side.label = format_length(
+                    shape.side_length(index), separator, shape.whole_numbers
+                )
         shape.points = [p * factor for p in shape.points]
         for exterior in shape.exterior_angles:
             exterior.length *= factor
@@ -57,15 +59,15 @@ def _scale_circle(circle: Circle, factor: float, separator: str) -> None:
                 length = 2 * circle.radius
             elif element.kind in (ElementKind.CHORD, ElementKind.SEGMENT):
                 length = distance(*(circle.point_at(t) for t in element.at))
-            mark.label = format_length(length, separator)
+            mark.label = format_length(length, separator, circle.whole_numbers)
         element.length *= factor
     circle.middle = circle.middle * factor
     circle.radius *= factor
 
 
-def _written_out(mark: SideMark, length: float, separator: str) -> None:
+def _written_out(mark: SideMark, length: float, separator: str, whole: bool = False) -> None:
     if mark.show_value and not mark.label:
-        mark.label = format_length(length, separator)
+        mark.label = format_length(length, separator, whole)
 
 
 def _scale_straight(
@@ -74,17 +76,19 @@ def _scale_straight(
     if isinstance(shape, AngleSetup):
         shape.vertex = shape.vertex * factor
         for ray in shape.rays:
-            _written_out(ray.mark, ray.length, separator)
+            _written_out(ray.mark, ray.length, separator, shape.whole_numbers)
             ray.length *= factor
     elif isinstance(shape, ParallelSet):
         for index, mark in enumerate(shape.lines):
-            _written_out(mark, distance(*shape.line_ends(index)), separator)
+            _written_out(mark, distance(*shape.line_ends(index)), separator, shape.whole_numbers)
         shape.middle = shape.middle * factor
         shape.length *= factor
         shape.spacing *= factor
         shape.overhang *= factor
     else:
-        _written_out(shape.mark, distance(shape.start, shape.end), separator)
+        _written_out(
+            shape.mark, distance(shape.start, shape.end), separator, shape.whole_numbers
+        )
         shape.start, shape.end = shape.start * factor, shape.end * factor
 
 
