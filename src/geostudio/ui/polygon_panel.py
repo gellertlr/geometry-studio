@@ -263,7 +263,8 @@ class PolygonFields(ShapeFields):
                 )
             )
             form.addRow(
-                "Equal-side marks", count_box(mark.ticks, 0, 3, self.side_put(i, "ticks"), f"ticks{i}")
+                "Equal-side marks",
+                count_box(mark.ticks, 0, 3, self.side_put(i, "ticks"), f"ticks{i}"),
             )
             form.addRow(
                 "Parallel arrows",
