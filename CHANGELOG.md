@@ -4,6 +4,8 @@
 
 ### Added
 
+- More colour: toolbar icons, shape-list group headings and a coloured edge on each panel
+  section, in both light and dark.
 - One **Angle** in the shape list instead of six: its type follows its size, and the little
   square appears by itself at exactly 90°. A right-angle mark is only offered (and only drawn)
   on a real right angle, for every shape.

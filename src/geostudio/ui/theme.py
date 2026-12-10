@@ -31,9 +31,23 @@ class Colours:
     warning_bg: str
     warning_edge: str
     danger: str
+    violet: str
+    amber: str
+    green: str
+    rose: str
     paper: str = "#ffffff"  # the drawing area stays white: it stands for the printed page
     grid: str = "#eef1f6"
     grid_strong: str = "#d5dde8"
+
+    def tone(self, name: str) -> str:
+        """A named accent colour: teal (the main accent), violet, amber, green or rose."""
+        return {
+            "teal": self.accent,
+            "violet": self.violet,
+            "amber": self.amber,
+            "green": self.green,
+            "rose": self.rose,
+        }.get(name, self.ink)
 
 
 LIGHT = Colours(
@@ -57,6 +71,10 @@ LIGHT = Colours(
     warning_bg="#fdf6ea",
     warning_edge="#ecd2a4",
     danger="#b3382c",
+    violet="#7b66c2",
+    amber="#c27a1c",
+    green="#3f8f63",
+    rose="#c4577a",
 )
 
 DARK = Colours(
@@ -80,6 +98,10 @@ DARK = Colours(
     warning_bg="#2b2418",
     warning_edge="#5a4524",
     danger="#ef8a80",
+    violet="#a999e8",
+    amber="#e3a553",
+    green="#6cc491",
+    rose="#e88fab",
 )
 
 MODES = ("auto", "light", "dark")
@@ -202,6 +224,11 @@ QLabel#warning {{
     border-radius: 8px; padding: 8px;
 }}
 QFrame#card {{ background: {p.surface}; border: 1px solid {p.line}; border-radius: 14px; }}
+QFrame#card[tone="teal"] {{ border-left: 4px solid {p.accent}; }}
+QFrame#card[tone="violet"] {{ border-left: 4px solid {p.violet}; }}
+QFrame#card[tone="green"] {{ border-left: 4px solid {p.green}; }}
+QFrame#card[tone="amber"] {{ border-left: 4px solid {p.amber}; }}
+QFrame#card[tone="rose"] {{ border-left: 4px solid {p.rose}; }}
 QFrame#floating {{ background: {p.surface}; border: 1px solid {p.line}; border-radius: 12px; }}
 """
 

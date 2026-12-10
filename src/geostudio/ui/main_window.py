@@ -334,6 +334,7 @@ class MainWindow(QMainWindow):
             target.setIcon(icon(name))
         for button in self.shape_bar.findChildren(QToolButton):
             button.setIcon(icon(button.objectName()))
+        self.gallery.recolour()
         self.canvas.update()
 
     def start_tour(self) -> Tour:

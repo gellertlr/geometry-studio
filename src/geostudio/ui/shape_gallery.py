@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -48,8 +48,17 @@ from geostudio.ui.circle_panel import ELEMENT_NAMES
 from geostudio.ui.editor import Editor
 from geostudio.ui.line_panel import LINE_NAMES, SETUP_NAMES
 from geostudio.ui.polygon_panel import QUAD_NAMES, TRIANGLE_NAMES
+from geostudio.ui.theme import current
 
 THUMBNAIL = QSize(72, 56)
+TONE_ROLE = Qt.ItemDataRole.UserRole + 1
+GROUP_TONES = {
+    "Triangles": "teal",
+    "Quadrilaterals": "violet",
+    "Polygons": "green",
+    "Circles": "amber",
+    "Lines & Angles": "rose",
+}
 
 # Given an id and the letters in use, makes the shape.
 Maker = Callable[[str, set[str]], Shape]
@@ -171,6 +180,8 @@ class ShapeGallery(QListWidget):
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
+            heading.setData(TONE_ROLE, GROUP_TONES.get(group, "teal"))
+            heading.setForeground(QColor(current().tone(GROUP_TONES.get(group, "teal"))))
             self.addItem(heading)
             for title, make in entries:
                 entry = QListWidgetItem(thumbnail(make), title)
@@ -179,6 +190,13 @@ class ShapeGallery(QListWidget):
                 self._makers[key] = make
                 self.addItem(entry)
         self.itemClicked.connect(self.add)
+
+    def recolour(self) -> None:
+        """Repaint the group headings in the colours of the current theme."""
+        for row in range(self.count()):
+            tone = self.item(row).data(TONE_ROLE)
+            if tone:
+                self.item(row).setForeground(QColor(current().tone(str(tone))))
 
     def entry(self, key: str) -> QListWidgetItem:
         """The item for "Group/Title"."""

@@ -165,9 +165,27 @@ _DRAWINGS: dict[str, Callable[[QPainterPath], None]] = {
 }
 
 
+# Which accent colour each icon is drawn in; anything not listed uses the text colour.
+TONES = {
+    "new": "teal",
+    "open": "teal",
+    "save": "teal",
+    "undo": "violet",
+    "redo": "violet",
+    "copy": "amber",
+    "export": "amber",
+    "duplicate": "teal",
+    "flip": "violet",
+    "rotate": "violet",
+    "trash": "rose",
+    "settings": "green",
+    "help": "green",
+}
+
+
 def icon(name: str, colour: str = "", disabled: str = "") -> QIcon:
     """The named icon, drawn as an outline in the theme's text colour (greyed when disabled)."""
-    colour = colour or current().ink
+    colour = colour or current().tone(TONES.get(name, ""))
     disabled = disabled or current().disabled
     result = QIcon()
     for mode, shade in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, disabled)):

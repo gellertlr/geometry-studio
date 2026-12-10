@@ -44,6 +44,7 @@ from geostudio.ui.sections import Section
 from geostudio.ui.translate import translate_tree
 
 NOT_TO_SCALE = "Not drawn to scale"
+SECTION_TONES = ("teal", "violet", "green", "rose")
 
 
 class PropertyPanel(QScrollArea):
@@ -172,7 +173,8 @@ class PropertyPanel(QScrollArea):
         self._pending = ""
         for number, (name, build) in enumerate(fields.tabs()):
             opened = name in self._open or (not self._open and number == 0)
-            section = Section(name, opened, partial(self._remember, name))
+            tone = SECTION_TONES[number % len(SECTION_TONES)]
+            section = Section(name, opened, partial(self._remember, name), tone=tone)
             build(section.body_layout)
             section.body_layout.addStretch()
             layout.addWidget(section)
@@ -181,6 +183,7 @@ class PropertyPanel(QScrollArea):
             "Look of this shape",
             "Look of this shape" in self._open,
             partial(self._remember, "Look of this shape"),
+            tone="amber",
         )
         LookFields(self.editor, shape, self.editor.style).build(look.body_layout)
         layout.addWidget(look)

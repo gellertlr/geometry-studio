@@ -17,9 +17,12 @@ class Section(QFrame):
         opened: bool,
         on_toggle: Callable[[bool], None],
         parent: QWidget | None = None,
+        tone: str = "",
     ) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        if tone:
+            self.setProperty("tone", tone)  # the theme draws a coloured edge for it
         self.title = tr(title)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 8)
