@@ -57,3 +57,53 @@ def test_auto_keeps_extra_arcs_away_from_90(arcs: int) -> None:
     angle.angles[0].arcs = arcs
     set_sector(angle, 0, 50)
     assert sum(isinstance(i, Arc) for i in _items(Diagram([angle]))) == arcs
+
+
+def _squares(diagram: Diagram) -> bool:
+    return _has_square(_items(diagram))
+
+
+def test_an_explicit_arc_stays_an_arc_at_90_degrees() -> None:
+    from geostudio.model.factory import new_quadrilateral
+    from geostudio.model.shapes import QuadKind
+
+    # A right-angled triangle, with its right angle marked as a plain arc.
+    triangle = new_triangle("t", TriangleKind.RIGHT)
+    for mark in triangle.angles:
+        mark.style = AngleStyle.ARC
+    assert abs(triangle.angle(triangle.special_vertex) - 90) < 1e-6
+    assert not _squares(Diagram([triangle]))
+    triangle.angles[triangle.special_vertex].style = AngleStyle.AUTO
+    assert _squares(Diagram([triangle]))
+    # A rectangle: every corner is 90°.
+    rectangle = new_quadrilateral("r", QuadKind.RECTANGLE)
+    for mark in rectangle.angles:
+        mark.style = AngleStyle.ARC
+        mark.arcs = 2
+    assert not _squares(Diagram([rectangle]))
+    for mark in rectangle.angles:
+        mark.style = AngleStyle.RIGHT
+    assert _squares(Diagram([rectangle]))
+    # The single Angle: an arc the user chose survives resizing; the automatic one does not.
+    angle = new_angle("a")
+    angle.angles[0].style = AngleStyle.ARC
+    set_sector(angle, 0, 90)
+    assert angle.angles[0].style == AngleStyle.ARC and not _squares(Diagram([angle]))
+    angle.angles[0].style = AngleStyle.AUTO
+    assert _squares(Diagram([angle]))
+    angle.angles[0].style = AngleStyle.RIGHT
+    set_sector(angle, 0, 60)
+    assert angle.angles[0].style == AngleStyle.AUTO and not _squares(Diagram([angle]))
+
+
+def test_an_angle_value_that_does_not_fit_has_no_leader_line() -> None:
+    from dataclasses import replace
+
+    from geostudio.model.geometry import Point
+
+    sliver = new_triangle("t", TriangleKind.SCALENE)
+    sliver.points = [Point(0, 0), Point(60, 0), Point(58, 4)]
+    plain = len([i for i in _items(Diagram([sliver])) if isinstance(i, Path)])
+    labelled = replace(sliver, angles=[AngleMark(style=AngleStyle.AUTO, show_value=True)] * 3)
+    paths = [i for i in _items(Diagram([labelled])) if isinstance(i, Path)]
+    assert len(paths) == plain  # only the outline, no extra short line to the text

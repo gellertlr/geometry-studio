@@ -25,6 +25,9 @@
 
 ### Changed
 
+- Angle values that do not fit inside the angle are shown as plain text just outside the arc,
+  with no leader line (a very narrow angle's value sits clear of the sliver). A plain arc you
+  choose stays an arc even at 90°; only the automatic mark switches to the little square.
 - The home page has no properties panel: it opens on the right when a shape is selected, and
   the drawing stays where it is. The decimal separator, "Not drawn to scale" and the note under
   the picture are in Settings, under "This diagram".

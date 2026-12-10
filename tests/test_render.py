@@ -126,7 +126,7 @@ def test_diagram_helpers() -> None:
         diagram.shape("nope")
 
 
-def test_cramped_angle_label_gets_a_leader_instead_of_drifting_away() -> None:
+def test_cramped_angle_label_stays_near_its_corner_without_a_leader() -> None:
     diagram = SAMPLES["exterior_and_tight_angle"]()
     label = next(
         i for i in render(diagram).items if isinstance(i, Text) and i.key == "shape1/angle/1"

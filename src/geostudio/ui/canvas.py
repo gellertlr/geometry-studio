@@ -630,6 +630,7 @@ class Canvas(QWidget):
         for title, style, arcs in (
             ("No angle mark", AngleStyle.NONE, 1),
             ("Angle mark (automatic)", AngleStyle.AUTO, 1),
+            ("Single arc", AngleStyle.ARC, 1),
             ("Double arc (for equal angles)", AngleStyle.ARC, 2),
             ("Triple arc (for equal angles)", AngleStyle.ARC, 3),
             ("Right angle (little square)", AngleStyle.RIGHT, 1),

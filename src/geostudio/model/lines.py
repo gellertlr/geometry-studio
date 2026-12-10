@@ -65,15 +65,16 @@ def single_size(setup: AngleSetup) -> float:
 def sync_single(setup: AngleSetup) -> None:
     """Make a single angle's type and mark follow its size.
 
-    A marked angle is drawn automatically: the little square at 90° and an arc at any other
-    size. An angle with no mark stays without one.
+    The automatic mark is the little square at 90° and an arc at any other size. A plain arc
+    the user chose stays an arc, and an angle with no mark stays without one; an explicit
+    right-angle mark becomes automatic when the size moves away from 90°.
     """
     if setup.kind != AngleSetupKind.SINGLE:
         return
     size = single_size(setup)
     setup.angle_type = angle_type_of(size)
     mark = setup.angles[0]
-    if mark.style != AngleStyle.NONE:
+    if mark.style == AngleStyle.RIGHT:  # a square no longer fits once the size changes
         mark.style = AngleStyle.AUTO
 
 

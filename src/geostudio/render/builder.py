@@ -9,9 +9,8 @@ from geostudio.model.geometry import (
     distance,
     hatch_segments,
     heading,
-    project_onto_line,
 )
-from geostudio.render.labels import beside, place_in_angle
+from geostudio.render.labels import beside, place_in_angle, place_outside_angle
 from geostudio.render.primitives import Arc, Dot, Path, Primitive, Text
 from geostudio.render.style import Style
 from geostudio.render.text import TextShape, italic_runs, shape_text
@@ -230,22 +229,12 @@ class Builder:
         text = self.maths_text(label)
         first_radius = outer if kind != AngleStyle.NONE else radius * 0.4
         centre = place_in_angle(vertex, start, sweep, text, first_radius, polygon, style.label_gap)
+        away = None
         if centre is None:
-            centre = self._leader(vertex, start, sweep, outer, text)
-        self.label(text, centre + mark.offset, key=key)
-
-    def _leader(
-        self, vertex: Point, start: float, sweep: float, radius: float, text: TextShape
-    ) -> Point:
-        """Put a label outside the shape and draw a thin line from the angle to it."""
-        inside = vertex + direction(start + sweep / 2) * (radius * 0.75)
-        # Leave through whichever arm gives the shorter way out, perpendicular to that arm.
-        options = []
-        for arm, turn in ((start, -90.0), (start + sweep, 90.0)):
-            exit_point = project_onto_line(inside, vertex, vertex + direction(arm))
-            away = direction(arm + turn)
-            options.append((distance(inside, exit_point), exit_point, away))
-        _, exit_point, away = min(options, key=lambda o: (o[0], o[2].y))
-        end = exit_point + away * (self.style.font_size * 1.2)
-        self.lines.append(Path((inside, end), round_cap=True))
-        return beside(end, away, text, self.style.label_gap * 0.5)
+            # No room inside: the value goes just outside the arc, on the bisector, without a
+            # leader line. The collision code may slide it clear of other drawing.
+            centre = place_outside_angle(
+                vertex, start, sweep, text, outer, style.label_gap, polygon
+            )
+            away = direction(start + sweep / 2) if not mark.offset.x and not mark.offset.y else None
+        self.label(text, centre + mark.offset, key=key, away=away)

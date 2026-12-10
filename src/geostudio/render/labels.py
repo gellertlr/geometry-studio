@@ -62,3 +62,44 @@ def place_in_angle(
             return centre
         radius += 0.4
     return None
+
+
+def place_outside_angle(
+    vertex: Point,
+    start: float,
+    sweep: float,
+    shape: TextShape,
+    outer_radius: float,
+    gap: float,
+    polygon: list[Point] | None = None,
+) -> Point:
+    """Centre for an angle's label just outside its arc, on the bisector, with no leader line.
+
+    A narrow angle may need the label a little further out so that it does not sit on its own
+    arms: it is slid outwards until it clears them, but not far enough to lose its angle.
+    """
+    bisector = direction(start + sweep / 2)
+    arm_a, arm_b = direction(start), direction(start + sweep)
+    half_w = (shape.right - shape.left) / 2
+    half_h = (shape.top - shape.bottom) / 2
+    radius = outer_radius + gap + box_reach(shape, bisector)
+    limit = radius + 1.5 * outer_radius  # further out, it no longer reads as the angle's
+    while sweep < 180 and radius < limit:
+        centre = vertex + bisector * radius
+        corners = [centre + Point(dx, dy) for dx in (-half_w, half_w) for dy in (-half_h, half_h)]
+        if all(cross(arm_a, c - vertex) > 0.3 and cross(c - vertex, arm_b) > 0.3 for c in corners):
+            return centre
+        radius += 0.4
+    centre = vertex + bisector * (outer_radius + gap + box_reach(shape, bisector))
+    if sweep >= 180:
+        return centre
+    # A sliver of an angle has no room for its value between the arms, so the value goes just
+    # clear of the sliver, on whichever side is outside the figure (the upper side if unknown).
+    side = bisector.perpendicular()
+    shift = box_reach(shape, side) + gap
+    first, second = centre + side * shift, centre - side * shift
+    if polygon:
+        outside = [p for p in (first, second) if not point_in_polygon(p, polygon)]
+        if outside:
+            return max(outside, key=lambda p: p.y)
+    return first if first.y >= second.y else second
