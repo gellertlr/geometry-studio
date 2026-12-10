@@ -3,7 +3,7 @@
 from functools import partial
 from typing import Any
 
-from PySide6.QtWidgets import QFormLayout, QGroupBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QFormLayout, QGroupBox, QLineEdit, QPushButton, QVBoxLayout
 
 from geostudio.model.constraints import ConstraintError
 from geostudio.model.editing import MIN_RADIUS
@@ -16,6 +16,7 @@ from geostudio.ui.fields import (
     ShapeFields,
     combo_box,
     count_box,
+    lock_while_checked,
 )
 
 ELEMENT_NAMES = {
@@ -146,8 +147,10 @@ class CircleFields(ShapeFields):
             )
 
         mark = element.mark
+        line_label: QLineEdit | None = None
         if element.kind not in (ElementKind.INSCRIBED_ANGLE, ElementKind.CENTRAL_ANGLE):
-            form.addRow("Line label", self.text(at_mark, "label", mark.label, f"{name}_label"))
+            line_label = self.text(at_mark, "label", mark.label, f"{name}_label")
+            form.addRow("Line label", line_label)
         if element.kind in (
             ElementKind.RADIUS,
             ElementKind.DIAMETER,
@@ -155,9 +158,12 @@ class CircleFields(ShapeFields):
             ElementKind.SEGMENT,
             ElementKind.SECTOR,
         ):
-            form.addRow(
-                self.check("Show length", at_mark, "show_value", mark.show_value, f"{name}_value")
+            show_length = self.check(
+                "Show length", at_mark, "show_value", mark.show_value, f"{name}_value"
             )
+            form.addRow(show_length)
+            if line_label is not None:
+                lock_while_checked(show_length, line_label)
             form.addRow(
                 "Ticks",
                 count_box(mark.ticks, 0, 3, self.put(at_mark, "ticks"), f"{name}_ticks"),

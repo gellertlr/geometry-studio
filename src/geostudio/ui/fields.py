@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpinBox
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpinBox, QWidget
 
 from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.formatting import format_number, parse_number
@@ -39,6 +39,12 @@ def text_field(value: str, apply: Callable[[str], Any], name: str) -> QLineEdit:
 
     field.editingFinished.connect(commit)
     return field
+
+
+def lock_while_checked(check: QCheckBox, field: QWidget) -> None:
+    """Grey out `field` while `check` is ticked. What is typed in it is kept."""
+    field.setEnabled(not check.isChecked())
+    check.toggled.connect(lambda on: field.setEnabled(not on))
 
 
 def check_box(title: str, value: bool, apply: Callable[[bool], Any], name: str) -> QCheckBox:
@@ -139,10 +145,13 @@ class ShapeFields:
 
     def line_mark(self, form: QFormLayout, mark: SideMark, locate: Locate, name: str) -> None:
         """Label, ticks, arrows and style of a line."""
-        form.addRow("Line label", self.text(locate, "label", mark.label, f"{name}_label"))
-        form.addRow(
-            self.check("Show length", locate, "show_value", mark.show_value, f"{name}_value")
+        label_box = self.text(locate, "label", mark.label, f"{name}_label")
+        form.addRow("Line label", label_box)
+        length_box = self.check(
+            "Show length", locate, "show_value", mark.show_value, f"{name}_value"
         )
+        form.addRow(length_box)
+        lock_while_checked(length_box, label_box)
         form.addRow(
             "Ticks", count_box(mark.ticks, 0, 3, self.put(locate, "ticks"), f"{name}_ticks")
         )
@@ -186,7 +195,8 @@ class ShapeFields:
 
             self.edit(change)
 
-        form.addRow("Label", text_field(mark.label, set_label, f"{name}_label"))
+        label_box = text_field(mark.label, set_label, f"{name}_label")
+        form.addRow("Label", label_box)
 
         def set_radius(text: str) -> None:
             def change(shape: Any) -> None:
@@ -205,7 +215,9 @@ class ShapeFields:
 
             self.edit(change)
 
-        form.addRow(check_box("Show size", mark.show_value, set_show_value, f"{name}_value"))
+        size_box = check_box("Show size", mark.show_value, set_show_value, f"{name}_value")
+        form.addRow(size_box)
+        lock_while_checked(size_box, label_box)
         form.addRow(self.check("Shade", locate, "fill", mark.fill, f"{name}_fill"))
 
 

@@ -56,7 +56,7 @@ from geostudio.model.shapes import (
     RegularPolygon,
     Shape,
 )
-from geostudio.model.side_marks import MIRRORED, set_side_mark
+from geostudio.model.side_marks import NEEDS_EQUAL, NEEDS_PARALLEL, group_for, set_group_mark
 from geostudio.model.snapping import (
     SnapKind,
     SnapSettings,
@@ -659,9 +659,25 @@ class Canvas(QWidget):
         marks and parallel arrows also go on the sides the shape's type pairs it with."""
 
         def put(name: str, value: object) -> Callable[[Any], None]:
-            if side is not None and name in MIRRORED:
-                return lambda s: set_side_mark(s, side, name, value)
             return lambda s: setattr(locate(s), name, value)
+
+        def group_entry(name: str, count: int, title: str, current: int) -> None:
+            """A tick or arrow entry for a polygon side: it marks every tied side, and is
+            greyed out, with a hint, when there is no side to be equal or parallel to."""
+            if side is None:
+                self._entry(menu, shape_id, title, put(name, count), current == count)
+                return
+            item = menu.addAction(title)
+            item.setCheckable(True)
+            item.setChecked(current == count)
+            item.triggered.connect(
+                lambda _=False: self.editor.edit_diagram(
+                    lambda d: set_group_mark(d, shape_id, side, name, count)
+                )
+            )
+            if not group_for(self.editor.diagram, shape_id, side, name) and not current:
+                item.setEnabled(False)
+                item.setToolTip(NEEDS_EQUAL if name == "ticks" else NEEDS_PARALLEL)
 
         for count, title in enumerate(
             (
@@ -671,12 +687,12 @@ class Canvas(QWidget):
                 "Three equal-side marks",
             )
         ):
-            self._entry(menu, shape_id, title, put("ticks", count), mark.ticks == count)
+            group_entry("ticks", count, title, mark.ticks)
         menu.addSeparator()
         for count, title in enumerate(
             ("No parallel arrows", "Parallel arrow >", "Parallel arrows >>", "Parallel arrows >>>")
         ):
-            self._entry(menu, shape_id, title, put("arrows", count), mark.arrows == count)
+            group_entry("arrows", count, title, mark.arrows)
         menu.addSeparator()
         for style in LineStyle:
             self._entry(

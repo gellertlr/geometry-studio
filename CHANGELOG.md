@@ -26,6 +26,12 @@
 - Parallel arrows and equal-side marks now go on every side the shape's type pairs together
   (both opposite sides of a rectangle, both equal sides of an isosceles triangle, ...) in one
   undoable step, from the panel and the right-click menu.
+- Equal-side marks and parallel arrows are only offered where something is really equal or
+  parallel. A side shared with another shape (for example a triangle on a square's side) counts:
+  it takes on that shape's relations, and the marks go on every side tied to it. Otherwise the
+  controls are greyed out with a hint.
+- The label box of a side, angle, line, radius or chord is greyed out (its text is kept) while
+  "Show length" or "Show size" is ticked.
 
 ## 0.1.3
 

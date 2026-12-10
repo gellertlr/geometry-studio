@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QVBoxLayout,
 )
@@ -29,7 +30,13 @@ from geostudio.model.shapes import (
     Triangle,
     TriangleKind,
 )
-from geostudio.model.side_marks import set_side_mark
+from geostudio.model.side_marks import (
+    NEEDS_EQUAL,
+    NEEDS_PARALLEL,
+    equal_group,
+    parallel_group,
+    set_group_mark,
+)
 from geostudio.ui.fields import (
     LINE_CHOICES,
     SHADING_CHOICES,
@@ -38,6 +45,7 @@ from geostudio.ui.fields import (
     combo_box,
     count_box,
     item,
+    lock_while_checked,
     whole,
 )
 
@@ -254,10 +262,12 @@ class PolygonFields(ShapeFields):
             layout.addWidget(box)
 
     def side_put(self, index: int, attribute: str) -> Callable[[Any], None]:
-        """A callback that sets a mark of one side, and of its partner sides, in one step."""
+        """A callback that sets a mark of one side, and of every side tied to it, in one step."""
 
         def apply(value: Any) -> None:
-            self.edit(lambda shape: set_side_mark(shape, index, attribute, value))
+            self.editor.edit_diagram(
+                lambda diagram: set_group_mark(diagram, self.shape_id, index, attribute, value)
+            )
 
         return apply
 
@@ -267,33 +277,47 @@ class PolygonFields(ShapeFields):
             box = QGroupBox(f"Side {self._side_name(i)}")
             form = QFormLayout(box)
             at = item("sides", i)
-            form.addRow("Label", self.text(at, "label", mark.label, f"side{i}"))
-            form.addRow(
-                self.check(
-                    "Show the measured length", at, "show_value", mark.show_value, f"show_value{i}"
-                )
+            label_box = self.text(at, "label", mark.label, f"side{i}")
+            form.addRow("Label", label_box)
+            measured = self.check(
+                "Show the measured length", at, "show_value", mark.show_value, f"show_value{i}"
             )
+            form.addRow(measured)
+            lock_while_checked(measured, label_box)
             form.addRow(
                 self.check(
                     "Keep the label level", at, "horizontal", mark.horizontal, f"horizontal{i}"
                 )
             )
-            form.addRow(
-                "Equal-side marks",
-                count_box(mark.ticks, 0, 3, self.side_put(i, "ticks"), f"ticks{i}"),
+            diagram = self.editor.diagram
+            # Marks that say "equal" or "parallel" need a side to be equal or parallel to.
+            # Marks that are already there can still be taken off.
+            can_equal = bool(equal_group(diagram, self.shape.id, i)) or mark.ticks > 0
+            can_parallel = bool(parallel_group(diagram, self.shape.id, i)) or mark.arrows > 0
+            ticks = count_box(mark.ticks, 0, 3, self.side_put(i, "ticks"), f"ticks{i}")
+            arrows = count_box(mark.arrows, 0, 3, self.side_put(i, "arrows"), f"arrows{i}")
+            reverse = check_box(
+                "Point the arrows the other way",
+                mark.reverse_arrows,
+                self.side_put(i, "reverse_arrows"),
+                f"reverse{i}",
             )
-            form.addRow(
-                "Parallel arrows",
-                count_box(mark.arrows, 0, 3, self.side_put(i, "arrows"), f"arrows{i}"),
-            )
-            form.addRow(
-                check_box(
-                    "Point the arrows the other way",
-                    mark.reverse_arrows,
-                    self.side_put(i, "reverse_arrows"),
-                    f"reverse{i}",
-                )
-            )
+            for control, allowed, hint in (
+                (ticks, can_equal, NEEDS_EQUAL),
+                (arrows, can_parallel, NEEDS_PARALLEL),
+                (reverse, can_parallel, NEEDS_PARALLEL),
+            ):
+                control.setEnabled(allowed)
+                if not allowed:
+                    control.setToolTip(hint)
+            form.addRow("Equal-side marks", ticks)
+            form.addRow("Parallel arrows", arrows)
+            form.addRow(reverse)
+            if not (can_equal and can_parallel):
+                note = QLabel(NEEDS_EQUAL if not can_equal else NEEDS_PARALLEL)
+                note.setObjectName("hint")
+                note.setWordWrap(True)
+                form.addRow(note)
             form.addRow(
                 "Line",
                 self.choice(LINE_CHOICES, at, "line_style", mark.line_style, f"line{i}"),
