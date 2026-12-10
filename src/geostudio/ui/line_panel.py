@@ -140,7 +140,7 @@ class AngleSetupFields(ShapeFields):
                 self.number(ray.length / 10, partial(_set_ray_length, i), f"ray_length{i}"),
             )
             form.addRow(self.check("Arrowhead", arm, "arrow", ray.arrow, f"arrow{i}"))
-            self.line_mark(form, ray.mark, mark, f"ray{i}")
+            self.line_mark(form, ray.mark, mark, f"ray{i}", i)
             if removable:
                 remove = QPushButton("Remove this arm")
                 remove.setObjectName(f"remove_ray{i}")
@@ -269,7 +269,7 @@ class ParallelFields(ShapeFields):
                     "Crossing label",
                     self.text(item("crossings", i), "label", shape.crossings[i].label, f"cross{i}"),
                 )
-            self.line_mark(form, shape.lines[i], item("lines", i), f"line{i}")
+            self.line_mark(form, shape.lines[i], item("lines", i), f"line{i}", i)
             layout.addWidget(box)
 
 
@@ -324,7 +324,7 @@ class LineFields(ShapeFields):
                 self.text(item("ends", i), "label", mark.label, f"end{i}"),
             )
             form.addRow(self.check("Dot", item("ends", i), "dot", mark.dot, f"end_dot{i}"))
-        self.line_mark(form, shape.mark, lambda s: s.mark, "line")
+        self.line_mark(form, shape.mark, lambda s: s.mark, "line", 0)
         layout.addLayout(form)
 
 

@@ -121,11 +121,19 @@ class Builder:
         middle = start + (end - start) * position
         along = (end - start).unit()
 
-        # When a side has both ticks and arrows, move them apart.
+        # When a side has both ticks and arrows, move them apart. Which one goes first is
+        # decided along the reading direction (up a near-vertical side, otherwise left to
+        # right), not the direction the side happens to be drawn in, so that the sides of a
+        # pair, like the two sides of a rectangle, look alike.
+        reading = along
+        if abs(along.y) > abs(along.x):
+            reading = along if along.y > 0 else -along
+        elif along.x < 0:
+            reading = -along
         tick_at, arrow_at = middle, middle
         if mark.ticks and mark.arrows:
-            tick_at = middle - along * (style.tick_spacing * 2.5)
-            arrow_at = middle + along * (style.arrow_size * 1.5)
+            tick_at = middle - reading * (style.tick_spacing * 2.5)
+            arrow_at = middle + reading * (style.arrow_size * 1.5)
 
         for k in range(mark.ticks):
             at = tick_at + along * ((k - (mark.ticks - 1) / 2) * style.tick_spacing)

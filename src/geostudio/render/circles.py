@@ -1,5 +1,7 @@
 """Draws circles and their features."""
 
+from dataclasses import replace
+
 from geostudio.model.annotations import AngleStyle
 from geostudio.model.formatting import format_length
 from geostudio.model.geometry import Point, direction, distance, interior_arc, midpoint
@@ -121,6 +123,12 @@ def _element(b: Builder, circle: Circle, number: int, element: CircleElement) ->
             b.along_label(
                 label, midpoint(centre, rim[0]), (rim[0] - other).unit(), upper, mark, 0.0, key
             )
+        # Equal-side marks on a diameter go on its two halves, which are radii.
+        if mark.ticks:
+            only_ticks = replace(mark, label="", show_value=False, arrows=0, midpoint_dot=False)
+            only_ticks = replace(only_ticks, midpoint_label="")
+            b.side_marks(other, centre, upper, only_ticks, key)
+            b.side_marks(centre, rim[0], upper, only_ticks, key)
         return [element.at[0], element.at[0] + 180]
     if kind == ElementKind.CHORD:
         segment(rim[0], rim[1], away_from_centre(rim[0], rim[1]))
@@ -154,6 +162,10 @@ def _element(b: Builder, circle: Circle, number: int, element: CircleElement) ->
         for point in rim:
             spoke(point)
         b.side_marks(centre, rim[0], -(rim[0] - centre).unit().perpendicular(), mark, key)
+        if mark.ticks:  # the other radius is equal to the first
+            only_ticks = replace(mark, label="", show_value=False, arrows=0, midpoint_dot=False)
+            only_ticks = replace(only_ticks, midpoint_label="")
+            b.side_marks(centre, rim[1], (rim[1] - centre).unit().perpendicular(), only_ticks, key)
         if not circle.show_circle:
             b.lines.append(Arc(centre, radius, start, sweep))
         centre_angle(start, sweep)

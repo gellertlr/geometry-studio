@@ -770,11 +770,11 @@ class Canvas(QWidget):
             )
         elif part in ("side", "line", "ray"):
             if isinstance(shape, LineShape):
-                self._line_entries(menu, shape.id, shape.mark, lambda s: s.mark)
+                self._line_entries(menu, shape.id, shape.mark, lambda s: s.mark, 0)
             elif isinstance(shape, AngleSetup):
-                self._line_entries(menu, shape.id, shape.rays[i].mark, lambda s: s.rays[i].mark)
+                self._line_entries(menu, shape.id, shape.rays[i].mark, lambda s: s.rays[i].mark, i)
             else:
-                self._line_entries(menu, shape.id, shape.lines[i], lambda s: s.lines[i])
+                self._line_entries(menu, shape.id, shape.lines[i], lambda s: s.lines[i], i)
         if isinstance(shape, ParallelSet):
             menu.addSeparator()
             pairs = menu.addMenu("Highlight a pair")

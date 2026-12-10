@@ -4,11 +4,26 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpinBox, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.formatting import format_number, parse_number
 from geostudio.model.shapes import Polygon, Shape
+from geostudio.model.side_marks import (
+    NEEDS_EQUAL,
+    NEEDS_PARALLEL,
+    equal_group,
+    parallel_group,
+    set_group_mark,
+)
 from geostudio.ui.combo import Combo
 from geostudio.ui.editor import Editor
 from geostudio.ui.wrap_check import WrapCheckBox
@@ -151,8 +166,63 @@ class ShapeFields:
         shown = format_number(value, 0 if self.whole else decimals, self.separator)
         return text_field(shown, commit, name)
 
-    def line_mark(self, form: QFormLayout, mark: SideMark, locate: Locate, name: str) -> None:
-        """Label, ticks, arrows and style of a line."""
+    def mark_put(self, index: int, attribute: str) -> Callable[[Any], None]:
+        """A callback that sets a tick or arrow mark of part `index`, and of every part tied
+        to it, in one undoable step."""
+
+        def apply(value: Any) -> None:
+            self.editor.edit_diagram(
+                lambda diagram: set_group_mark(diagram, self.shape_id, index, attribute, value)
+            )
+
+        return apply
+
+    def mark_boxes(
+        self,
+        form: QFormLayout,
+        index: int,
+        mark: SideMark,
+        name: str,
+        arrows: bool = True,
+        titles: tuple[str, str] = ("Ticks", "Arrows"),
+    ) -> None:
+        """Rows for equal-side marks and parallel arrows of part `index` of the shape.
+
+        They are greyed out, with a hint, where nothing could be equal or parallel to the part.
+        Marks that are already there can still be taken off.
+        """
+        diagram = self.editor.diagram
+        can_equal = bool(equal_group(diagram, self.shape_id, index)) or mark.ticks > 0
+        can_parallel = bool(parallel_group(diagram, self.shape_id, index)) or mark.arrows > 0
+        ticks = count_box(mark.ticks, 0, 3, self.mark_put(index, "ticks"), f"{name}_ticks")
+        ticks.setEnabled(can_equal)
+        if not can_equal:
+            ticks.setToolTip(NEEDS_EQUAL)
+        form.addRow(titles[0], ticks)
+        wanted = [] if can_equal else [NEEDS_EQUAL]
+        if arrows:
+            boxes = count_box(mark.arrows, 0, 3, self.mark_put(index, "arrows"), f"{name}_arrows")
+            boxes.setEnabled(can_parallel)
+            if not can_parallel:
+                boxes.setToolTip(NEEDS_PARALLEL)
+                wanted.append(NEEDS_PARALLEL)
+            form.addRow(titles[1], boxes)
+        if wanted:
+            note = QLabel(wanted[0])
+            note.setObjectName("hint")
+            note.setWordWrap(True)
+            form.addRow(note)
+
+    def line_mark(
+        self,
+        form: QFormLayout,
+        mark: SideMark,
+        locate: Locate,
+        name: str,
+        index: int | None = None,
+    ) -> None:
+        """Label, ticks, arrows and style of a line. Give `index`, the line's place in its
+        shape, so that the tick and arrow rows follow the rules for equal and parallel."""
         label_box = self.text(locate, "label", mark.label, f"{name}_label")
         form.addRow("Line label", label_box)
         length_box = self.check(
@@ -160,12 +230,16 @@ class ShapeFields:
         )
         form.addRow(length_box)
         lock_while_checked(length_box, label_box)
-        form.addRow(
-            "Ticks", count_box(mark.ticks, 0, 3, self.put(locate, "ticks"), f"{name}_ticks")
-        )
-        form.addRow(
-            "Arrows", count_box(mark.arrows, 0, 3, self.put(locate, "arrows"), f"{name}_arrows")
-        )
+        if index is not None:
+            self.mark_boxes(form, index, mark, name)
+        else:
+            form.addRow(
+                "Ticks", count_box(mark.ticks, 0, 3, self.put(locate, "ticks"), f"{name}_ticks")
+            )
+            form.addRow(
+                "Arrows",
+                count_box(mark.arrows, 0, 3, self.put(locate, "arrows"), f"{name}_arrows"),
+            )
         form.addRow(
             "Line",
             self.choice(LINE_CHOICES, locate, "line_style", mark.line_style, f"{name}_style"),

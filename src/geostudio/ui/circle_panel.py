@@ -15,7 +15,6 @@ from geostudio.ui.fields import (
     Locate,
     ShapeFields,
     combo_box,
-    count_box,
     lock_while_checked,
 )
 
@@ -164,10 +163,7 @@ class CircleFields(ShapeFields):
             form.addRow(show_length)
             if line_label is not None:
                 lock_while_checked(show_length, line_label)
-            form.addRow(
-                "Ticks",
-                count_box(mark.ticks, 0, 3, self.put(at_mark, "ticks"), f"{name}_ticks"),
-            )
+            self.mark_boxes(form, number, mark, name, arrows=False)
         form.addRow(
             "Line",
             self.choice(LINE_CHOICES, at_mark, "line_style", mark.line_style, f"{name}_line"),

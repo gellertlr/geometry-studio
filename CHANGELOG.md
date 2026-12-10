@@ -43,6 +43,12 @@
   parallel. A side shared with another shape (for example a triangle on a square's side) counts:
   it takes on that shape's relations, and the marks go on every side tied to it. Otherwise the
   controls are greyed out with a hint.
+- Ticks and arrows on a pair of sides sit in the same order along each side (for example the
+  ticks always before the arrow when reading up or left to right), however the side is drawn.
+- The equal-side and parallel-arrow controls are greyed out, with a hint, everywhere nothing
+  could match: single lines, rays, a transversal, chords, a lone radius. Radii of one circle are
+  equal (a diameter and a sector count as two radii each), and the parallel lines of a set are
+  parallel and equal. Ticks on a diameter or sector now mark both of its radii.
 - The label box of a side, angle, line, radius or chord is greyed out (its text is kept) while
   "Show length" or "Show size" is ticked.
 

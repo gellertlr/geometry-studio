@@ -445,7 +445,7 @@ def test_dragging_an_arm_and_clicking_an_angle(window: MainWindow) -> None:
 @pytest.mark.parametrize(
     ("key", "entry"),
     [
-        ("Lines & Angles/Line segment", "Two equal-side marks"),
+        ("Lines & Angles/Line segment", "Dashed line"),  # equal marks: greyed out when alone
         ("Lines & Angles/Parallel lines", "Dashed line"),
         ("Lines & Angles/Perpendicular lines", "Show the length"),
     ],
