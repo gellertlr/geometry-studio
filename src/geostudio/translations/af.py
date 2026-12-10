@@ -279,6 +279,7 @@ EXACT: dict[str, str] = {
     "End label": "Eindbyskrif",
     "Line label": "Lynbyskrif",
     "Line colour": "Lynkleur",
+    "Line thickness": "Lyndikte",
     "Line width": "Lyndikte",
     "Arrowhead": "Pylpunt",
     "Main": "Hoof",
@@ -384,6 +385,14 @@ EXACT: dict[str, str] = {
         "lyndikte bly dieselfde."
     ),
     "Drawing style": "Tekenstyl",
+    "These settings apply to the whole diagram. To change just one shape, use “Look of this shape” in its panel.": (
+        "Hierdie instellings geld vir die hele diagram. Om net een vorm te verander, gebruik "
+        "“Voorkoms van hierdie vorm” in sy paneel."
+    ),
+    "Text size": "Teksgrootte",
+    "Angle arc size": "Grootte van hoekboog",
+    "Equal-side mark length": "Lengte van merke vir gelyke sye",
+    "Gap between dashes": "Spasie tussen streepies",
     "Shading colour": "Skakeringkleur",
     "Font size": "Lettergrootte",
     "Angle arc radius": "Radius van hoekboog",

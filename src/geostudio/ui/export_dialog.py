@@ -29,6 +29,7 @@ class ExportDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Save picture")
+        self.setMinimumWidth(420)
         self._selected_id = selected_id
 
         self.format = QComboBox()
@@ -94,6 +95,7 @@ class ExportDialog(QDialog):
         spin.setDecimals(1)
         spin.setSuffix(" mm")
         spin.setValue(value)
+        spin.lineEdit().setTextMargins(5, 0, 0, 0)
         return spin
 
     def _update_enabled(self) -> None:

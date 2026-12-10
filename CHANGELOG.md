@@ -16,6 +16,8 @@
   missing falls back to English.
 - Plainer wording in menus and the Save picture dialog; clicking a side or angle of a selected
   shape offers its marks.
+- The style dialog is in plain words, with a note that points to the per-shape look; colour
+  buttons show a proper swatch; the packaged app now includes the Afrikaans translations.
 - Dragged points now snap onto a circle's edge.
 
 ## 0.1.2

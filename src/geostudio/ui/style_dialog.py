@@ -2,13 +2,14 @@
 
 from dataclasses import replace
 
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QColorDialog,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QLabel,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -28,7 +29,12 @@ class ColourButton(QPushButton):
 
     def _show(self) -> None:
         self.setText(self.colour)
-        self.setStyleSheet(f"border-left: 18px solid {self.colour};")
+        swatch = QPixmap(20, 20)
+        swatch.fill(QColor("#8a8f98"))  # a thin grey frame round the colour
+        painter = QPainter(swatch)
+        painter.fillRect(1, 1, 18, 18, QColor(self.colour))
+        painter.end()
+        self.setIcon(QIcon(swatch))
 
     def _choose(self) -> None:
         picked = QColorDialog.getColor(QColor(self.colour), self)
@@ -44,6 +50,7 @@ def _spin(value: float, low: float, high: float, step: float, unit: str) -> QDou
     box.setDecimals(2)
     box.setSuffix(unit)
     box.setValue(value)
+    box.lineEdit().setTextMargins(5, 0, 0, 0)  # keep the number off the edge
     return box
 
 
@@ -52,7 +59,8 @@ class StyleDialog(QDialog):
 
     def __init__(self, style: Style, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Drawing style")
+        self.setWindowTitle("How the diagram is drawn")
+        self.setMinimumWidth(400)
         self._base = style
         self.line_width = _spin(style.line_width, 0.1, 2.0, 0.05, " mm")
         self.font_size = _spin(style.font_size_pt, 6, 36, 0.5, " pt")
@@ -63,20 +71,27 @@ class StyleDialog(QDialog):
         self.colour = ColourButton(style.colour)
         self.fill = ColourButton(style.fill)
         form = QFormLayout()
-        form.addRow("Line width", self.line_width)
+        form.addRow("Line thickness", self.line_width)
         form.addRow("Line colour", self.colour)
         form.addRow("Shading colour", self.fill)
-        form.addRow("Font size", self.font_size)
-        form.addRow("Angle arc radius", self.arc_radius)
-        form.addRow("Tick length", self.tick_length)
+        form.addRow("Text size", self.font_size)
+        form.addRow("Angle arc size", self.arc_radius)
+        form.addRow("Equal-side mark length", self.tick_length)
         form.addRow("Dash length", self.dash_on)
-        form.addRow("Dash gap", self.dash_off)
+        form.addRow("Gap between dashes", self.dash_off)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
+        note = QLabel(
+            "These settings apply to the whole diagram. To change just one shape, use "
+            "“Look of this shape” in its panel."
+        )
+        note.setObjectName("hint")
+        note.setWordWrap(True)
+        layout.addWidget(note)
         layout.addLayout(form)
         layout.addWidget(buttons)
 
