@@ -323,3 +323,34 @@ def test_recent_files_list_follows_saves_and_opens(window: MainWindow, tmp_path:
     assert names == ["one.geostudio", "two.geostudio"]
     first.unlink()
     assert [p.name for p in window.recent_files()] == ["two.geostudio"]
+
+
+def test_arrows_typed_for_one_side_land_on_the_opposite_side(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QSpinBox
+
+    from geostudio.model.factory import new_quadrilateral
+    from geostudio.model.shapes import QuadKind, Quadrilateral
+    from geostudio.ui.canvas import Target
+    from geostudio.ui.sections import Section
+
+    window.editor.add_shape(lambda sid, used: new_quadrilateral(sid, QuadKind.RECTANGLE))
+    window.panel.rebuild()
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+    box = window.panel.findChild(QSpinBox, "arrows0")
+    assert box is not None
+    box.setValue(2)
+    rectangle = window.editor.diagram.shapes[0]
+    assert isinstance(rectangle, Quadrilateral)
+    assert [s.arrows for s in rectangle.sides] == [2, 0, 2, 0]
+    window.editor.history.undo()  # both sides change in one step
+    rectangle = window.editor.diagram.shapes[0]
+    assert isinstance(rectangle, Quadrilateral)
+    assert [s.arrows for s in rectangle.sides] == [0, 0, 0, 0]
+
+    # The right-click menu does the same.
+    menu = window.canvas.context_menu(Target("side", rectangle.id, 1, ""))
+    next(a for a in menu.actions() if a.text() == "Parallel arrow >").trigger()
+    rectangle = window.editor.diagram.shapes[0]
+    assert isinstance(rectangle, Quadrilateral)
+    assert [s.arrows for s in rectangle.sides] == [0, 1, 0, 1]

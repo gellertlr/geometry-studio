@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+### Changed
+
+- Parallel arrows and equal-side marks now go on every side the shape's type pairs together
+  (both opposite sides of a rectangle, both equal sides of an isosceles triangle, ...) in one
+  undoable step, from the panel and the right-click menu.
+
 ## 0.1.3
 
 ### Added

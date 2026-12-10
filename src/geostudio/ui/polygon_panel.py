@@ -1,5 +1,6 @@
 """Property tabs for triangles, quadrilaterals and regular polygons."""
 
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 
@@ -21,6 +22,7 @@ from geostudio.model.shapes import (
     Triangle,
     TriangleKind,
 )
+from geostudio.model.side_marks import set_side_mark
 from geostudio.ui.fields import (
     LINE_CHOICES,
     SHADING_CHOICES,
@@ -233,6 +235,14 @@ class PolygonFields(ShapeFields):
             self.angle_mark(QFormLayout(box), mark, item("angles", i), f"angle{i}")
             layout.addWidget(box)
 
+    def side_put(self, index: int, attribute: str) -> Callable[[Any], None]:
+        """A callback that sets a mark of one side, and of its partner sides, in one step."""
+
+        def apply(value: Any) -> None:
+            self.edit(lambda shape: set_side_mark(shape, index, attribute, value))
+
+        return apply
+
     def side_tab(self, layout: QVBoxLayout) -> None:
         """Side labels, ticks, arrows, line style and midpoints."""
         for i, mark in enumerate(self.shape.sides):
@@ -251,18 +261,17 @@ class PolygonFields(ShapeFields):
                 )
             )
             form.addRow(
-                "Equal-side marks", count_box(mark.ticks, 0, 3, self.put(at, "ticks"), f"ticks{i}")
+                "Equal-side marks", count_box(mark.ticks, 0, 3, self.side_put(i, "ticks"), f"ticks{i}")
             )
             form.addRow(
                 "Parallel arrows",
-                count_box(mark.arrows, 0, 3, self.put(at, "arrows"), f"arrows{i}"),
+                count_box(mark.arrows, 0, 3, self.side_put(i, "arrows"), f"arrows{i}"),
             )
             form.addRow(
-                self.check(
+                check_box(
                     "Point the arrows the other way",
-                    at,
-                    "reverse_arrows",
                     mark.reverse_arrows,
+                    self.side_put(i, "reverse_arrows"),
                     f"reverse{i}",
                 )
             )

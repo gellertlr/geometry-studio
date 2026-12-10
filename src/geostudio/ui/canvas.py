@@ -56,6 +56,7 @@ from geostudio.model.shapes import (
     RegularPolygon,
     Shape,
 )
+from geostudio.model.side_marks import MIRRORED, set_side_mark
 from geostudio.model.snapping import (
     SnapKind,
     SnapSettings,
@@ -627,9 +628,19 @@ class Canvas(QWidget):
         )
 
     def _line_entries(
-        self, menu: QMenu, shape_id: str, mark: SideMark, locate: Callable[[Any], SideMark]
+        self,
+        menu: QMenu,
+        shape_id: str,
+        mark: SideMark,
+        locate: Callable[[Any], SideMark],
+        side: int | None = None,
     ) -> None:
+        """Entries for a line's marks. `side` is given for a polygon side, so that equal-side
+        marks and parallel arrows also go on the sides the shape's type pairs it with."""
+
         def put(name: str, value: object) -> Callable[[Any], None]:
+            if side is not None and name in MIRRORED:
+                return lambda s: set_side_mark(s, side, name, value)
             return lambda s: setattr(locate(s), name, value)
 
         for count, title in enumerate(
@@ -678,7 +689,7 @@ class Canvas(QWidget):
             dot = shape.vertices[i].dot
             action("Dot at this corner", lambda s: setattr(s.vertices[i], "dot", not dot), dot)
         elif part == "side" and i < shape.count:
-            self._line_entries(menu, shape.id, shape.sides[i], lambda s: s.sides[i])
+            self._line_entries(menu, shape.id, shape.sides[i], lambda s: s.sides[i], i)
             if shape.count == 3:
                 menu.addSeparator()
                 through = menu.addAction("Add parallel line through opposite vertex")
