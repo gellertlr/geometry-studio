@@ -1,6 +1,5 @@
 """Several objects together: snapping, duplicating and label collision avoidance."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -8,7 +7,6 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from geostudio.app import create_application
 from geostudio.model.document import Diagram
 from geostudio.model.factory import new_line, new_triangle
 from geostudio.model.geometry import Point, distance
@@ -134,17 +132,6 @@ def test_a_dragged_label_is_never_nudged() -> None:
 
 
 # Editor and canvas ------------------------------------------------------------------
-
-
-@pytest.fixture
-def window() -> Iterator[MainWindow]:
-    app = create_application([])
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.close()
 
 
 def test_duplicate_primes_the_letters_and_sits_to_the_right(window: MainWindow) -> None:

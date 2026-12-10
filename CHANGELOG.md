@@ -2,6 +2,10 @@
 
 ## 0.1.4
 
+### Tests
+
+- The suite runs in about 20 seconds instead of over 4 minutes: each test file shares one main window (reset between tests), and only files marked `themed` build the real stylesheet.
+
 ### Added
 
 - **Whole numbers only** (first section of every shape's panel): lengths in whole centimetres

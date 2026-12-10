@@ -507,6 +507,17 @@ class Canvas(QWidget):
             translate(shape, delta)
         return shape
 
+    def reset_interaction(self) -> None:
+        """Forget any drag, pan or click in progress and return to the default view."""
+        self._drag = self._preview = self._original = self._pan_from = None
+        self._snap_marker = None
+        self._reselected = False
+        self._shift = False
+        self._keep_view = False
+        self.show_grid = False
+        self.snap = SnapSettings()
+        self.fit()
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         self._pan_from = None
         preview, original = self._preview, self._original

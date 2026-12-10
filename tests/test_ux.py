@@ -1,6 +1,5 @@
 """The friendlier front end: start card, shape bar, search, label editing, settings."""
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -8,23 +7,11 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QLineEdit, QPushButton, QToolButton
 
-from geostudio.app import create_application
 from geostudio.model.shapes import Triangle, TriangleKind
 from geostudio.ui.icons import icon
 from geostudio.ui.main_window import MainWindow
-from geostudio.ui.theme import apply_light_theme
 
-
-@pytest.fixture
-def window(tmp_path: Path) -> Iterator[MainWindow]:
-    app = create_application([])
-    apply_light_theme(app)
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.close()
+pytestmark = pytest.mark.themed
 
 
 def bar_button(window: MainWindow, name: str) -> QToolButton:

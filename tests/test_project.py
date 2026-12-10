@@ -1,7 +1,6 @@
 """Validation, project files, style presets, templates and the file handling in the window."""
 
 import json
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +8,6 @@ import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
 from samples import SAMPLES
 
-from geostudio.app import create_application
 from geostudio.io.project import (
     Project,
     ProjectError,
@@ -152,17 +150,6 @@ def test_templates_are_named_and_render() -> None:
 
 
 # The window -------------------------------------------------------------------------
-
-
-@pytest.fixture
-def window(tmp_path: Path) -> Iterator[MainWindow]:
-    app = create_application([])
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.close()
 
 
 def test_title_and_dirty_flag_follow_edits_and_saves(window: MainWindow, tmp_path: Path) -> None:

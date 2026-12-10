@@ -1,11 +1,8 @@
 """Tick and arrow controls are greyed out, with a hint, wherever nothing could match."""
 
-from collections.abc import Iterator
-
 import pytest
 from PySide6.QtWidgets import QSpinBox
 
-from geostudio.app import create_application
 from geostudio.model.document import Diagram
 from geostudio.model.factory import new_angle_setup, new_circle, new_line, new_parallels
 from geostudio.model.shapes import AngleSetupKind, ElementKind
@@ -15,20 +12,8 @@ from geostudio.render.style import EXAM
 from geostudio.ui.canvas import Target
 from geostudio.ui.main_window import MainWindow
 from geostudio.ui.sections import Section
-from geostudio.ui.theme import apply_light_theme
 
-
-@pytest.fixture
-def window() -> Iterator[MainWindow]:
-    app = create_application([])
-    apply_light_theme(app)
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.confirm_discard = lambda: True  # type: ignore[method-assign]
-    window.close()
+pytestmark = pytest.mark.themed
 
 
 def boxes(window: MainWindow) -> dict[str, QSpinBox]:

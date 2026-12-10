@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
@@ -28,6 +29,97 @@ def no_modal_boxes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(QMessageBox, "exec", answer)
     return asked
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers",
+        "themed: the test file needs the real colour theme (the stylesheet makes windows slow)",
+    )
+
+
+class _SharedWindow:
+    """One MainWindow kept for a whole test file, so its set-up cost is paid once."""
+
+    window: Any = None
+
+
+@pytest.fixture(scope="module")
+def _shared(request: pytest.FixtureRequest) -> Iterator[_SharedWindow]:
+    """Holds the file's window. Files marked `themed` get the real stylesheet, others none."""
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.app import create_application
+    from geostudio.ui.theme import apply_theme
+
+    app = create_application([])
+    assert isinstance(app, QApplication)
+    themed = request.node.get_closest_marker("themed") is not None
+    if themed:
+        apply_theme(app, "light")
+    else:
+        app.setStyleSheet("")
+    holder = _SharedWindow()
+    yield holder
+    if holder.window is not None:
+        holder.window.confirm_discard = lambda: True
+        holder.window.close()
+    if themed:
+        app.setStyleSheet("")
+
+
+def _fresh_window() -> Any:
+    from geostudio.ui.main_window import MainWindow
+
+    window = MainWindow()
+    window.resize(1366, 768)
+    window.show()
+    return window
+
+
+def _reset(window: Any) -> None:
+    """Put a used window back to the state of a new one."""
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.io.export import ExportOptions
+    from geostudio.io.project import Project
+    from geostudio.model.document import Diagram
+    from geostudio.render.style import EXAM
+
+    window.__dict__.pop("confirm_discard", None)  # a test may have replaced it
+    for popup in QApplication.topLevelWidgets():
+        if popup is not window and popup.isVisible():
+            popup.close()
+    window.editor.load(Project(Diagram(), EXAM, "Exam (black & white)"))
+    window.export_options = ExportOptions()
+    window.grid_action.setChecked(False)
+    window.snap_action.setChecked(True)
+    window.tour = None
+    window.panel.setVisible(False)
+    window.resize(1366, 768)
+    window.canvas.reset_interaction()
+
+
+@pytest.fixture
+def window(_shared: _SharedWindow) -> Iterator[Any]:
+    """A main window in its start state. It is shared by the tests of one file and reset."""
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.i18n import language, set_language
+
+    old = _shared.window
+    if old is not None and (old._replaced or language() != "en" or not old.isVisible()):
+        old.confirm_discard = lambda: True
+        old.close()
+        old = None
+    set_language("en")
+    if old is None:
+        old = _shared.window = _fresh_window()
+    else:
+        _reset(old)
+    QApplication.processEvents()
+    yield old
+    QApplication.processEvents()
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -1,31 +1,15 @@
 """The single Angle shape and the rule that a square only marks a real right angle."""
 
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 from PySide6.QtWidgets import QComboBox
 
-from geostudio.app import create_application
 from geostudio.model.shapes import AngleSetup, Triangle, TriangleKind
 from geostudio.ui.canvas import Target
 from geostudio.ui.main_window import MainWindow
 from geostudio.ui.sections import Section
 from geostudio.ui.shape_gallery import catalogue
-from geostudio.ui.theme import apply_light_theme
 
-
-@pytest.fixture
-def window(tmp_path: Path) -> Iterator[MainWindow]:
-    app = create_application([])
-    apply_light_theme(app)
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.confirm_discard = lambda: True  # type: ignore[method-assign]
-    window.close()
+pytestmark = pytest.mark.themed
 
 
 def mark_choices(window: MainWindow, name: str) -> list[str]:

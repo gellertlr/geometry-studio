@@ -1,13 +1,10 @@
 """Choosing which radii of a regular polygon are drawn, and the angles between them."""
 
 import json
-from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QCheckBox, QPushButton
 
-from geostudio.app import create_application
 from geostudio.model.annotations import AngleMark, AngleStyle
 from geostudio.model.document import Diagram, from_dict, to_dict
 from geostudio.model.factory import new_regular_polygon
@@ -15,7 +12,8 @@ from geostudio.model.shapes import RegularPolygon
 from geostudio.render.svg import render_svg
 from geostudio.ui.main_window import MainWindow
 from geostudio.ui.sections import Section
-from geostudio.ui.theme import apply_light_theme
+
+pytestmark = pytest.mark.themed
 
 
 def hexagon() -> RegularPolygon:
@@ -88,19 +86,6 @@ def test_old_files_with_show_radii_load_as_all_radii() -> None:
     assert loaded.radii == [True] * 5
     assert loaded.central_angles[0].label == "x"
     assert len(loaded.central_angles) == 5
-
-
-@pytest.fixture
-def window(tmp_path: Path) -> Iterator[MainWindow]:
-    app = create_application([])
-    apply_light_theme(app)
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.confirm_discard = lambda: True  # type: ignore[method-assign]
-    window.close()
 
 
 def test_panel_chooses_radii_and_lists_one_angle_per_gap(window: MainWindow) -> None:

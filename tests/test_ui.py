@@ -1,7 +1,6 @@
 """Drive the editor the way a user would, with a headless Qt."""
 
 import copy
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +18,6 @@ from PySide6.QtWidgets import (
 )
 from samples import SAMPLES
 
-from geostudio.app import create_application
 from geostudio.io.export import ExportOptions, Format
 from geostudio.model.annotations import ConstructionKind, Note
 from geostudio.model.document import Diagram
@@ -33,17 +31,6 @@ from geostudio.render.svg import render
 from geostudio.ui.canvas import Target, label_mark
 from geostudio.ui.export_dialog import ExportDialog
 from geostudio.ui.main_window import MainWindow
-
-
-@pytest.fixture
-def window() -> Iterator[MainWindow]:
-    app = create_application([])
-    window = MainWindow()
-    window.resize(1366, 768)
-    window.show()
-    app.processEvents()
-    yield window
-    window.close()
 
 
 def settle() -> None:
