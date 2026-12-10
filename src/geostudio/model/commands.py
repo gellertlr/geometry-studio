@@ -84,6 +84,21 @@ class SetPage:
         diagram.notes, diagram.decimal_separator = copy.deepcopy(self.before)
 
 
+class Batch:
+    """Several commands that undo and redo together."""
+
+    def __init__(self, commands: list[Command]) -> None:
+        self.commands = commands
+
+    def apply(self, diagram: Diagram) -> None:
+        for command in self.commands:
+            command.apply(diagram)
+
+    def revert(self, diagram: Diagram) -> None:
+        for command in reversed(self.commands):
+            command.revert(diagram)
+
+
 class UndoStack:
     """Unlimited undo and redo for one diagram."""
 

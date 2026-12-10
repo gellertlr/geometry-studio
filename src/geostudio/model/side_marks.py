@@ -5,9 +5,11 @@ two equal sides of an isosceles triangle, ...), marking one of them marks all of
 diagram never shows an arrow or tick on just one side of a pair.
 """
 
+from collections.abc import Callable
 from typing import Any
 
-from geostudio.model.geometry import dot
+from geostudio.model.document import Diagram
+from geostudio.model.geometry import Point, distance, dot
 from geostudio.model.shapes import (
     Polygon,
     QuadKind,
@@ -16,6 +18,9 @@ from geostudio.model.shapes import (
     Triangle,
     TriangleKind,
 )
+
+NEEDS_EQUAL = "Needs an equal side: attach the shape to a square or rectangle."
+NEEDS_PARALLEL = "Needs a parallel side: attach the shape to a square or rectangle."
 
 # Marks that are shared with the partner sides.
 MIRRORED = ("ticks", "arrows", "reverse_arrows")
@@ -90,3 +95,108 @@ def _opposed(shape: Polygon, one: int, other: int) -> bool:
     a, b = shape.side_ends(one)
     c, d = shape.side_ends(other)
     return dot(b - a, d - c) < 0
+
+
+# Whole-diagram groups --------------------------------------------------------------------
+
+Node = tuple[str, int]  # (shape id, side index)
+SAME_SEGMENT = 0.5  # mm: sides this close at both ends are the same segment
+
+
+def _ends(diagram: Diagram, node: Node) -> tuple[Point, Point]:
+    shape = diagram.shape(node[0])
+    assert isinstance(shape, Polygon)
+    return shape.side_ends(node[1])
+
+
+def _same_segment(a: tuple[Point, Point], b: tuple[Point, Point]) -> bool:
+    forward = distance(a[0], b[0]) <= SAME_SEGMENT and distance(a[1], b[1]) <= SAME_SEGMENT
+    backward = distance(a[0], b[1]) <= SAME_SEGMENT and distance(a[1], b[0]) <= SAME_SEGMENT
+    return forward or backward
+
+
+def _group(
+    diagram: Diagram,
+    shape_id: str,
+    side: int,
+    partners: Callable[[Polygon, int], list[int]],
+) -> list[Node]:
+    """Sides tied to (shape_id, side) by `partners` inside a shape and by shared segments.
+
+    Empty when the sides found are all one segment, because then nothing is being compared.
+    """
+    polygons = [s for s in diagram.shapes if isinstance(s, Polygon)]
+    start: Node = (shape_id, side)
+    found, queue = [start], [start]
+    while queue:
+        shape_id_here, i = queue.pop()
+        shape = diagram.shape(shape_id_here)
+        assert isinstance(shape, Polygon)
+        near: list[Node] = [(shape_id_here, j) for j in partners(shape, i)]
+        here = shape.side_ends(i)
+        for other in polygons:
+            if other.id != shape_id_here:
+                near += [
+                    (other.id, j)
+                    for j in range(other.count)
+                    if _same_segment(here, other.side_ends(j))
+                ]
+        for node in near:
+            if node not in found:
+                found.append(node)
+                queue.append(node)
+    segments: list[tuple[Point, Point]] = []
+    for node in found:
+        ends = _ends(diagram, node)
+        if not any(_same_segment(ends, known) for known in segments):
+            segments.append(ends)
+    return found if len(segments) >= 2 else []
+
+
+def parallel_group(diagram: Diagram, shape_id: str, side: int) -> list[Node]:
+    """Every side that must carry the same parallel arrows as this one, or [] if none can."""
+    return _group(diagram, shape_id, side, parallel_partners)
+
+
+def equal_group(diagram: Diagram, shape_id: str, side: int) -> list[Node]:
+    """Every side that must carry the same equal-side marks as this one, or [] if none can."""
+    return _group(diagram, shape_id, side, equal_partners)
+
+
+def group_for(diagram: Diagram, shape_id: str, side: int, name: str) -> list[Node]:
+    """The group that mark `name` ("ticks", "arrows" or "reverse_arrows") applies to."""
+    if name == "ticks":
+        return equal_group(diagram, shape_id, side)
+    return parallel_group(diagram, shape_id, side)
+
+
+def set_group_mark(diagram: Diagram, shape_id: str, side: int, name: str, value: Any) -> None:
+    """Set a mark on a side and on every side tied to it, in one go.
+
+    Raises ValueError, with a message for the user, when no side matches this one.
+    """
+    group = group_for(diagram, shape_id, side, name)
+    if not group and value in (0, False):
+        # Taking marks off is always allowed, for example from an old file.
+        target = diagram.shape(shape_id)
+        assert isinstance(target, Polygon)
+        setattr(target.sides[side], name, value)
+        return
+    if not group:
+        raise ValueError(NEEDS_EQUAL if name == "ticks" else NEEDS_PARALLEL)
+    origin = diagram.shape(shape_id)
+    assert isinstance(origin, Polygon)
+    setattr(origin.sides[side], name, value)
+    if name == "ticks":
+        for other_id, i in group:
+            other = diagram.shape(other_id)
+            assert isinstance(other, Polygon)
+            other.sides[i].ticks = value
+        return
+    a, b = origin.side_ends(side)
+    for other_id, i in group:
+        other = diagram.shape(other_id)
+        assert isinstance(other, Polygon)
+        c, d = other.side_ends(i)
+        other.sides[i].arrows = origin.sides[side].arrows
+        other.sides[i].reverse_arrows = origin.sides[side].reverse_arrows != (dot(b - a, d - c) < 0)

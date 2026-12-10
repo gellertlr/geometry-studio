@@ -10,7 +10,15 @@ from PySide6.QtCore import QObject, Signal
 
 from geostudio.io.project import Project
 from geostudio.model.annotations import Note
-from geostudio.model.commands import AddShape, RemoveShape, ReplaceShape, SetPage, UndoStack
+from geostudio.model.commands import (
+    AddShape,
+    Batch,
+    Command,
+    RemoveShape,
+    ReplaceShape,
+    SetPage,
+    UndoStack,
+)
 from geostudio.model.document import Diagram, point_marks
 from geostudio.model.editing import translate
 from geostudio.model.factory import new_line, new_triangle, next_letters
@@ -126,6 +134,27 @@ class Editor(QObject):
             return False
         if after != before:
             self.history.push(ReplaceShape(before, after, merge_key))
+        return True
+
+    def edit_diagram(self, change: Callable[[Diagram], None]) -> bool:
+        """Apply `change` to a copy of the whole diagram; every shape it alters is one undo step.
+
+        Returns False, and reports why, if the change is not possible.
+        """
+        after = copy.deepcopy(self.diagram)
+        try:
+            change(after)
+        except ValueError as error:
+            self.message.emit(str(error))
+            self.changed.emit()
+            return False
+        commands: list[Command] = [
+            ReplaceShape(before, now)
+            for before, now in zip(self.diagram.shapes, after.shapes, strict=True)
+            if before != now
+        ]
+        if commands:
+            self.history.push(commands[0] if len(commands) == 1 else Batch(commands))
         return True
 
     def add_shape(self, make: Callable[[str, set[str]], Shape]) -> Shape:
