@@ -77,9 +77,6 @@ EXACT: dict[str, str] = {
     "Colour": "Kleur",
     "Back to the diagram's look": "Terug na die diagram se voorkoms",
     "Untitled": "Titelloos",
-    "Close and open Geometry Studio again to change the language.": (
-        "Maak Geometry Studio toe en weer oop om die taal te verander."
-    ),
     "Print-ready geometry diagrams for maths papers.": (
         "Drukgereed meetkundediagramme vir wiskundevraestelle."
     ),
@@ -156,10 +153,10 @@ EXACT: dict[str, str] = {
     "Tangent": "Raaklyn",
     "Sector": "Sektor",
     "Segment": "Segment",
-    "Angle": "Hoek",
     "Central angle": "Middelpuntshoek",
     "Inscribed angle": "Omtrekshoek",
     "Cyclic quadrilateral": "Koordevierhoek",
+    "Angle": "Hoek",
     "Acute angle": "Skerphoek",
     "Right angle": "Regte hoek",
     "Obtuse angle": "Stomphoek",

@@ -10,7 +10,6 @@ from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
-    QComboBox,
     QDialog,
     QFileDialog,
     QFormLayout,
@@ -30,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from geostudio import __version__
-from geostudio.i18n import LANGUAGES, language, tr
+from geostudio.i18n import LANGUAGES, language, set_language, tr
 from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
@@ -40,6 +39,7 @@ from geostudio.model.snapping import SnapSettings
 from geostudio.model.templates import TEMPLATES
 from geostudio.render.style import PRESETS, Style
 from geostudio.ui.canvas import Canvas
+from geostudio.ui.combo import Combo
 from geostudio.ui.editor import Editor
 from geostudio.ui.export_dialog import ExportDialog
 from geostudio.ui.icons import icon
@@ -54,6 +54,9 @@ from geostudio.ui.welcome import WelcomeCard
 
 RECENT_LIMIT = 8
 
+# Windows opened by a language change have no other owner, so they are kept here.
+_KEEP: set["MainWindow"] = set()
+
 
 class MainWindow(QMainWindow):
     """Gallery on the left, canvas in the middle, properties on the right."""
@@ -63,8 +66,11 @@ class MainWindow(QMainWindow):
         parent: QWidget | None = None,
         presets_path: Path | None = None,
         settings: QSettings | None = None,
+        editor: Editor | None = None,
     ) -> None:
+        """`editor` carries a diagram, with its undo history, over from another window."""
         super().__init__(parent)
+        self._replaced = False
         if presets_path is None:
             folder = QStandardPaths.writableLocation(
                 QStandardPaths.StandardLocation.AppConfigLocation
@@ -76,7 +82,8 @@ class MainWindow(QMainWindow):
         self._icon_users: list[tuple[QAbstractButton | QAction, str]] = []
         self.custom_presets = load_presets(presets_path)
         self.resize(1300, 720)
-        self.editor = Editor(self)
+        self.editor = editor or Editor(self)
+        self.editor.setParent(self)
         self.tour: Tour | None = None
         self.gallery = ShapeGallery(self.editor)
         self.gallery_panel = GalleryPanel(self.gallery)
@@ -153,7 +160,7 @@ class MainWindow(QMainWindow):
         )
         self.grid_snap = self._choice([("Off", 0.0), ("1 mm", 1.0), ("5 mm", 5.0)])
         self.angle_snap = self._choice([("1°", 1), ("5°", 5), ("15°", 15)])
-        self.style_box = QComboBox()
+        self.style_box = Combo()
         self.style_box.setToolTip("How the diagram is drawn")
         self._fill_styles()
         self.style_box.activated.connect(lambda _=0: self._choose_style())
@@ -226,14 +233,15 @@ class MainWindow(QMainWindow):
         form.addRow("Snap to grid", self.grid_snap)
         form.addRow("Turn in steps of", self.angle_snap)
         form.addRow("Look of diagram", self.style_box)
-        self.appearance_box = QComboBox()
+        self.appearance_box = Combo()
         for text, mode in (("Automatic", "auto"), ("Light", "light"), ("Dark", "dark")):
             self.appearance_box.addItem(text, mode)
         saved = str(self.settings.value("appearance", "auto")) if self.settings else "auto"
         self.appearance_box.setCurrentIndex(max(0, self.appearance_box.findData(saved)))
         self.appearance_box.activated.connect(lambda _=0: self.set_appearance())
         form.addRow("Colour scheme", self.appearance_box)
-        self.language_box = QComboBox()
+        self.language_box = Combo()
+        self.language_box.setMinimumWidth(200)
         for code, name in LANGUAGES.items():
             self.language_box.addItem(name, code)
         self.language_box.setCurrentIndex(max(0, self.language_box.findData(language())))
@@ -271,14 +279,48 @@ class MainWindow(QMainWindow):
         return button
 
     def set_language_choice(self) -> None:
-        """Remember the language. It is used from the next start, so nothing flickers."""
+        """Switch the whole window to the chosen language, keeping the diagram as it is."""
         code = str(self.language_box.currentData())
+        if code == language():
+            return
+        set_language(code)
         if self.settings is not None:
             self.settings.setValue("language", code)
-        if code != language():
-            self.statusBar().showMessage(
-                tr("Close and open Geometry Studio again to change the language.", code), 10000
-            )
+        self._rebuild()
+
+    def _rebuild(self) -> None:
+        """Open a new window, built in the current language, on the same diagram.
+
+        The text of every widget is set when it is built, so this is the reliable way to
+        change language both ways. The diagram, undo history, selection, style, view and
+        settings all carry over.
+        """
+        editor = self.editor
+        editor.detach()
+        fresh = MainWindow(presets_path=self.presets_path, settings=self.settings, editor=editor)
+        fresh.export_options = self.export_options
+        fresh._recent_here = self._recent_here
+        fresh.snap_action.setChecked(self.snap_action.isChecked())
+        fresh.grid_action.setChecked(self.grid_action.isChecked())
+        fresh.grid_snap.setCurrentIndex(self.grid_snap.currentIndex())
+        fresh.angle_snap.setCurrentIndex(self.angle_snap.currentIndex())
+        fresh._set_snap()
+        fresh._toggle_grid()
+        if self.isMaximized():
+            fresh.showMaximized()
+        else:
+            fresh.setGeometry(self.geometry())
+            fresh.show()
+        # Let every view draw the diagram, then restore the zoom and position.
+        editor.selection_changed.emit()
+        editor.changed.emit()
+        fresh.canvas.scale, fresh.canvas.centre = self.canvas.scale, self.canvas.centre
+        fresh.canvas.update()
+        fresh.canvas.place_overlays()
+        _KEEP.add(fresh)
+        self._replaced = True
+        self.close()
+        self.deleteLater()
 
     def set_appearance(self) -> None:
         """Switch between the light and dark colour schemes and remember the choice."""
@@ -495,7 +537,8 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
-        if self.confirm_discard():
+        if self._replaced or self.confirm_discard():
+            _KEEP.discard(self)
             event.accept()
         else:
             event.ignore()
@@ -551,9 +594,9 @@ class MainWindow(QMainWindow):
     def _duplicate(self) -> None:
         self.editor.duplicate_selected()
 
-    def _choice(self, options: list[tuple[str, float]]) -> QComboBox:
+    def _choice(self, options: list[tuple[str, float]]) -> Combo:
         """A drop-down whose item data are the values."""
-        box = QComboBox()
+        box = Combo()
         for text, value in options:
             box.addItem(text, value)
         box.currentIndexChanged.connect(lambda _=0: self._set_snap())

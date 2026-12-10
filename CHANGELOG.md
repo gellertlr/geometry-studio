@@ -7,6 +7,9 @@
 - One **Angle** in the shape list instead of six: its type follows its size, and the little
   square appears by itself at exactly 90°. A right-angle mark is only offered (and only drawn)
   on a real right angle, for every shape.
+- Changing the language under Settings applies straight away; no restart.
+- Drop-down lists show every choice as a plain list (no scroll arrows); a very long list
+  gets a scroll bar. The Language box is wider.
 
 ### Changed
 

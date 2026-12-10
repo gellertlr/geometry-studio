@@ -1,5 +1,6 @@
 """State shared by the canvas, gallery and property panel."""
 
+import contextlib
 import copy
 from collections.abc import Callable
 from pathlib import Path
@@ -39,6 +40,19 @@ class Editor(QObject):
         self.path: Path | None = None
         self._saved_style = (self.style, self.style_name)
         self._selected: str | None = None
+
+    def detach(self) -> None:
+        """Let go of every window that was listening, so a new window can take this editor."""
+        for signal in (
+            self.changed,
+            self.selection_changed,
+            self.message,
+            self.shape_added,
+            self.focus_part,
+        ):
+            with contextlib.suppress(RuntimeError):  # nothing may be connected
+                signal.disconnect()
+        self.setParent(None)
 
     @property
     def dirty(self) -> bool:

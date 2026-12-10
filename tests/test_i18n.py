@@ -58,3 +58,51 @@ def test_window_is_translated(tmp_path: Path) -> None:
     assert "Kopieer vir Word" in labels
     window.confirm_discard = lambda: True  # type: ignore[method-assign]
     window.close()
+
+
+def test_language_switches_live_both_ways_keeping_the_diagram(tmp_path: Path) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.model.shapes import TriangleKind
+
+    create_application([])
+    english = MainWindow(presets_path=tmp_path / "p.json")
+    english.show()
+    shape = english.editor.add_triangle(TriangleKind.SCALENE)
+    english.editor.edit(lambda s: s.look.update({"colour": "#aa0000"}), shape.id)
+    editor = english.editor
+    steps = len(editor.history._done)
+
+    def current() -> MainWindow:
+        windows = [
+            w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.isVisible()
+        ]
+        assert len(windows) == 1
+        return windows[0]
+
+    def switch(window: MainWindow, code: str) -> MainWindow:
+        window.language_box.setCurrentIndex(window.language_box.findData(code))
+        window.set_language_choice()
+        QApplication.processEvents()
+        return current()
+
+    afrikaans = switch(english, "af")
+    assert afrikaans is not english
+    assert "Stoor" in {a.text() for a in afrikaans.toolbar.actions()}
+    assert afrikaans.menuBar().actions()[0].text() == "&Lêer"
+    assert afrikaans.language_box.currentData() == "af"
+    assert afrikaans.editor is editor
+    assert editor.diagram.shape(shape.id).look == {"colour": "#aa0000"}
+    assert len(editor.history._done) == steps
+    assert editor.selected is not None
+
+    back = switch(afrikaans, "en")
+    assert "Save" in {a.text() for a in back.toolbar.actions()}
+    assert back.menuBar().actions()[0].text() == "&File"
+
+    again = switch(back, "af")
+    assert "Stoor" in {a.text() for a in again.toolbar.actions()}
+    editor.history.undo()  # the history still works after two switches
+    assert editor.diagram.shape(shape.id).look == {}
+    again._replaced = True
+    again.close()

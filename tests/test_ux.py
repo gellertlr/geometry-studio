@@ -354,3 +354,25 @@ def test_arrows_typed_for_one_side_land_on_the_opposite_side(window: MainWindow)
     rectangle = window.editor.diagram.shapes[0]
     assert isinstance(rectangle, Quadrilateral)
     assert [s.arrows for s in rectangle.sides] == [0, 1, 0, 1]
+
+
+def test_drop_downs_show_a_full_list_and_long_ones_a_scroll_bar(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QWidget
+
+    from geostudio.ui.combo import MOST_SHOWN, Combo
+
+    holder = QWidget()
+    holder.show()
+    short, long = Combo(holder), Combo(holder)
+    short.addItems([f"Choice {i}" for i in range(12)])
+    long.addItems([f"Item {i}" for i in range(MOST_SHOWN + 15)])
+    short.showPopup()
+    view = short.view()
+    assert view.verticalScrollBar().maximum() == 0  # nothing to scroll: every item is visible
+    short.hidePopup()
+    long.showPopup()
+    assert long.view().verticalScrollBar().isVisible()
+    assert long.view().verticalScrollBar().maximum() > 0
+    long.hidePopup()
+    holder.close()
+    assert window.language_box.minimumWidth() >= 200

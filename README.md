@@ -81,8 +81,8 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 
 ## Language
 
-Geometry Studio speaks English and Afrikaans. Pick the language under **Settings** and
-restart the program. Translations live in `src/geostudio/translations/`; to add a language,
+Geometry Studio speaks English and Afrikaans. Pick the language under **Settings**;
+it changes straight away. Translations live in `src/geostudio/translations/`; to add a language,
 copy `af.py`, translate it and add the code to `LANGUAGES` in `src/geostudio/i18n.py`.
 
 ## Run from source

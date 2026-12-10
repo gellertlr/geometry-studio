@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLineEdit, QSpi
 from geostudio.model.annotations import AngleMark, AngleStyle, LineStyle, Shading, SideMark
 from geostudio.model.formatting import format_number, parse_number
 from geostudio.model.shapes import Polygon, Shape
+from geostudio.ui.combo import Combo
 from geostudio.ui.editor import Editor
 
 # Finds the object to change inside a (copied) shape.
@@ -53,7 +54,7 @@ def combo_box(
     choices: list[tuple[str, Any]], value: Any, apply: Callable[[Any], Any], name: str
 ) -> QComboBox:
     """A drop-down of (title, value) pairs."""
-    combo = QComboBox()
+    combo = Combo()
     combo.setObjectName(name)
     for title, data in choices:
         combo.addItem(title, data)

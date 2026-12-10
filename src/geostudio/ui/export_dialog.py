@@ -2,7 +2,6 @@
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from geostudio.io.export import PNG_DPI_CHOICES, ExportOptions, Format
+from geostudio.ui.combo import Combo
 
 DPI_NAMES = {150: "Draft (150)", 300: "Print quality (300), recommended", 600: "Very high (600)"}
 
@@ -32,7 +32,7 @@ class ExportDialog(QDialog):
         self.setMinimumWidth(420)
         self._selected_id = selected_id
 
-        self.format = QComboBox()
+        self.format = Combo()
         for title, value in (
             ("PNG picture (best for Word)", Format.PNG),
             ("SVG drawing (sharp at any size)", Format.SVG),
@@ -41,7 +41,7 @@ class ExportDialog(QDialog):
             self.format.addItem(title, value.value)
         self.format.setCurrentIndex(list(Format).index(previous.format))
 
-        self.dpi = QComboBox()
+        self.dpi = Combo()
         for dpi in PNG_DPI_CHOICES:
             self.dpi.addItem(DPI_NAMES[dpi], dpi)
         self.dpi.setCurrentIndex(PNG_DPI_CHOICES.index(previous.dpi))

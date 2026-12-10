@@ -140,12 +140,14 @@ QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {{
 }}
 QSpinBox::up-button, QSpinBox::down-button,
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; border: none; }}
+QComboBox {{ combobox-popup: 1; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{
     background: {p.surface}; border: 1px solid {p.line};
     selection-background-color: {p.accent_soft};
-    selection-color: {p.ink}; padding: 4px; outline: none;
+    selection-color: {p.ink}; padding: 0; outline: none;
 }}
+QComboBox QAbstractItemView::item {{ min-height: 26px; padding: 0 8px; }}
 QCheckBox {{ spacing: 8px; padding: 3px 0; }}
 QCheckBox::indicator {{
     width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid {p.scroll_hover};
