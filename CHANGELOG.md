@@ -4,6 +4,9 @@
 
 ### Added
 
+- Regular polygons: choose which radii to draw, one by one (or All / None). The angle at the
+  centre can be marked between each pair of neighbouring drawn radii (for example A and E of a
+  hexagon give 240° and 120°). Old files that showed all radii open as before.
 - More colour: toolbar icons, shape-list group headings and a coloured edge on each panel
   section, in both light and dark.
 - One **Angle** in the shape list instead of six: its type follows its size, and the little

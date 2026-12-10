@@ -260,6 +260,7 @@ EXACT: dict[str, str] = {
     "Centre label": "Middelpuntbyskrif",
     "Centre point": "Middelpunt",
     "Radii": "Radiusse",
+    "All": "Almal",
     "Radius and right angle": "Radius en regte hoek",
     "Angle at centre (°)": "Hoek by middelpunt (°)",
     "Angle at the centre, between A and B": "Hoek by die middelpunt, tussen A en B",
@@ -543,6 +544,7 @@ EXACT: dict[str, str] = {
 }
 
 PATTERNS: list[tuple[str, str]] = [
+    (r"Angle ([A-Z][A-Z0-9']*)", "Hoek {0}"),
     (
         r"The radius is labelled (.+) but drawn (.+) cm\.",
         "Die radius is as {0} benoem, maar is {1} cm geteken.",

@@ -186,7 +186,7 @@ def test_every_polygon_type_round_trips() -> None:
     quad.diagonals = [True, False]
     quad.shading = Shading.HATCH
     polygon = new_regular_polygon("b", 7)
-    polygon.show_radii = True
+    polygon.set_all_radii(True)
     diagram = Diagram([new_triangle("t"), quad, polygon])
     restored = from_dict(json.loads(json.dumps(to_dict(diagram))))
     assert restored == diagram

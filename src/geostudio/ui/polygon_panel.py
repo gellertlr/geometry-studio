@@ -4,7 +4,14 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from PySide6.QtWidgets import QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QVBoxLayout
+from PySide6.QtWidgets import (
+    QFormLayout,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from geostudio.model import constraints
 from geostudio.model.annotations import AngleStyle, Construction, ConstructionKind, ExteriorAngle
@@ -69,6 +76,15 @@ def change_kind(shape: Triangle, kind: TriangleKind, special: int) -> None:
             mark.style = AngleStyle.RIGHT
         elif mark.style == AngleStyle.RIGHT and abs(shape.angle(i) - 90) > 0.05:
             mark.style = AngleStyle.NONE
+
+
+def _central_angle(number: int, shape: Any) -> Any:
+    return shape.central_angles[number]
+
+
+def shape_centre_name(shape: RegularPolygon) -> str:
+    """The letter for the centre in angle names such as AOE."""
+    return shape.centre_label.strip() or "O"
 
 
 def change_sides(shape: RegularPolygon, count: int) -> None:
@@ -353,13 +369,50 @@ class PolygonFields(ShapeFields):
             "Centre label",
             self.text(whole, "centre_label", shape.centre_label, "centre_label"),
         )
-        form.addRow(self.check("Radii", whole, "show_radii", shape.show_radii, "show_radii"))
         layout.addWidget(box)
-        central = QGroupBox(f"Angle at the centre, between {self.names[0]} and {self.names[1]}")
-        self.angle_mark(
-            QFormLayout(central), shape.central_angle, lambda s: s.central_angle, "central"
-        )
-        layout.addWidget(central)
+        self._radii_box(layout, shape)
+
+    def _set_radius(self, number: int, shown: bool) -> None:
+        self.edit(lambda s: s.radii.__setitem__(number, shown))
+
+    def _all_radii(self, shown: bool) -> None:
+        self.edit(lambda s: s.set_all_radii(shown))
+
+    def _radii_box(self, layout: QVBoxLayout, shape: RegularPolygon) -> None:
+        """Choose which radii to draw, then mark the angle between each neighbouring pair."""
+        box = QGroupBox("Radii")
+        grid = QGridLayout(box)
+        for i in range(shape.count):
+            grid.addWidget(
+                check_box(
+                    self.names[i],
+                    shape.radii[i],
+                    partial(self._set_radius, i),
+                    f"radius{i}",
+                ),
+                i // 4,
+                i % 4,
+            )
+        buttons = QHBoxLayout()
+        for title, shown in (("All", True), ("None", False)):
+            button = QPushButton(title)
+            button.setObjectName(f"radii_{title.lower()}")
+            button.clicked.connect(lambda _=False, shown=shown: self._all_radii(shown))
+            buttons.addWidget(button)
+        grid.addLayout(buttons, shape.count // 4 + 1, 0, 1, 4)
+        layout.addWidget(box)
+        centre = shape_centre_name(shape)
+        for first, second in shape.radius_gaps():
+            title = f"Angle {self.names[first]}{centre}{self.names[second]}"
+            group = QGroupBox(title)
+            self.angle_mark(
+                QFormLayout(group),
+                shape.central_angles[first],
+                partial(_central_angle, first),
+                f"central{first}",
+                shape.gap_sweep(first, second),
+            )
+            layout.addWidget(group)
 
     def _construction_box(self, layout: QVBoxLayout, shape: Triangle) -> None:
         box = QGroupBox("Construction lines")

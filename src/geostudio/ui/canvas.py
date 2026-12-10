@@ -117,7 +117,7 @@ def label_mark(shape: Shape, part: str, index: int) -> Any:
         return shape.sides[index]
     if part == "central":
         assert isinstance(shape, RegularPolygon)
-        return shape.central_angle
+        return shape.central_angles[index]
     return shape.exterior_angles[index].mark
 
 
@@ -719,7 +719,11 @@ class Canvas(QWidget):
                     put("show_centre", not shape.show_centre),
                     shape.show_centre,
                 )
-                action("Radii", put("show_radii", not shape.show_radii), shape.show_radii)
+                action(
+                    "Radii",
+                    lambda s: s.set_all_radii(not s.show_radii),
+                    shape.show_radii,
+                )
 
     def _straight_menu(
         self, menu: QMenu, shape: AngleSetup | ParallelSet | LineShape, target: Target

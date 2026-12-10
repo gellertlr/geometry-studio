@@ -67,9 +67,10 @@ def quadrilaterals() -> Diagram:
 def regular_polygons() -> Diagram:
     """Centre, radii, central, interior and exterior angles."""
     pentagon = new_regular_polygon("shape1", 5)
-    pentagon.show_centre = pentagon.show_radii = True
+    pentagon.show_centre = True
+    pentagon.set_all_radii(True)
     pentagon.centre_label = "O"
-    pentagon.central_angle = AngleMark(style=AngleStyle.ARC, label="x")
+    pentagon.central_angles[0] = AngleMark(style=AngleStyle.ARC, label="x")
     hexagon = new_regular_polygon("shape2", 6, list("PQRSTU"))
     hexagon.points = [p + Point(80, 0) for p in hexagon.points]
     hexagon.angles[0] = AngleMark(style=AngleStyle.ARC, show_value=True)

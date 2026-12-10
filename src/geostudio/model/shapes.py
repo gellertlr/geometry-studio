@@ -152,9 +152,46 @@ class RegularPolygon(Polygon):
 
     show_centre: bool = False
     centre_label: str = ""
-    show_radii: bool = False
-    # The angle at the centre between the radii to vertices 0 and 1.
-    central_angle: AngleMark = field(default_factory=AngleMark)
+    # Which radii (centre to vertex) are drawn, one flag per vertex.
+    radii: list[bool] = field(default_factory=list)
+    # The angle at the centre from radius `i` to the next drawn radius, anticlockwise.
+    central_angles: list[AngleMark] = field(default_factory=list)
+
+    def pad_marks(self) -> None:
+        """Also keep one radius flag and one central angle per corner."""
+        super().pad_marks()
+        self.radii.extend(False for _ in range(self.count - len(self.radii)))
+        del self.radii[self.count :]
+        _pad(self.central_angles, self.count, AngleMark)
+
+    @property
+    def show_radii(self) -> bool:
+        """Whether any radius is drawn."""
+        return any(self.radii)
+
+    def set_all_radii(self, shown: bool) -> None:
+        """Draw every radius, or none."""
+        self.radii = [shown] * self.count
+
+    def gap_sweep(self, first: int, second: int) -> float:
+        """Degrees anticlockwise at the centre from corner `first` to corner `second`."""
+        centre = self.centre()
+        return (heading(self.points[second] - centre) - heading(self.points[first] - centre)) % 360
+
+    def radius_gaps(self) -> list[tuple[int, int]]:
+        """(from, to) corner numbers of each gap between neighbouring drawn radii.
+
+        Going anticlockwise round the centre. One drawn radius has no gap; two have two.
+        """
+        centre = self.centre()
+        chosen = sorted(
+            (i for i, shown in enumerate(self.radii) if shown),
+            key=lambda i: heading(self.points[i] - centre) % 360,
+        )
+        if len(chosen) < 2:
+            return []
+        gaps = [(chosen[k], chosen[(k + 1) % len(chosen)]) for k in range(len(chosen))]
+        return sorted(gaps)
 
 
 class ElementKind(StrEnum):

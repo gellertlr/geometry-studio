@@ -181,7 +181,14 @@ def _shape(item: dict[str, Any]) -> Shape:
         data["diagonal_style"] = LineStyle(data["diagonal_style"])
         return Quadrilateral(**data)
     if kind == "regular_polygon":
-        data["central_angle"] = _angle_mark(data["central_angle"])
+        old = data.pop("show_radii", None)
+        if old is not None:  # files from before radii could be chosen one by one
+            data["radii"] = [bool(old)] * len(data["points"])
+        old_angle = data.pop("central_angle", None)
+        if old_angle is not None:
+            data["central_angles"] = [_angle_mark(old_angle)]
+        else:
+            data["central_angles"] = [_angle_mark(m) for m in data.get("central_angles", [])]
         return RegularPolygon(**data)
     raise ValueError(f"Unknown shape type: {kind!r}")
 

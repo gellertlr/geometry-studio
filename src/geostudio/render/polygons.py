@@ -8,6 +8,7 @@ from geostudio.model.geometry import (
     direction,
     distance,
     dot,
+    heading,
     interior_arc,
     line_intersection,
     midpoint,
@@ -147,21 +148,25 @@ def _diagonals(b: Builder, shape: Quadrilateral) -> None:
 
 def _centre(b: Builder, shape: RegularPolygon) -> None:
     centre = shape.centre()
-    if shape.show_radii:
-        for point in shape.points:
+    for point, shown in zip(shape.points, shape.radii, strict=True):
+        if shown:
             b.line(centre, point)
-    mark = shape.central_angle
-    if mark.style != AngleStyle.NONE or mark.label or mark.show_value:
-        first, second = shape.points[0], shape.points[1]
-        start, sweep = interior_arc(centre, first, second)
+    for first_number, second_number in shape.radius_gaps():
+        mark = shape.central_angles[first_number]
+        if mark.style == AngleStyle.NONE and not mark.label and not mark.show_value:
+            continue
+        first, second = shape.points[first_number], shape.points[second_number]
+        start = heading(first - centre)
+        sweep = shape.gap_sweep(first_number, second_number)
+        outline = [centre, first, second] if sweep < 180 else []
         b.angle(
-            f"{shape.id}/central/0",
+            f"{shape.id}/central/{first_number}",
             centre,
             start,
             sweep,
             distance(centre, first),
             mark,
-            [centre, first, second],
+            outline,
         )
     if shape.show_centre:
         b.dot(centre)
