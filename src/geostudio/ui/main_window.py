@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -33,15 +34,18 @@ from geostudio.i18n import LANGUAGES, language, set_language, tr
 from geostudio.io.export import ExportOptions, clipboard_data, export
 from geostudio.io.presets import load_presets, save_presets
 from geostudio.io.project import SUFFIX, Project, ProjectError, load_project, save_project
+from geostudio.model.annotations import Note
 from geostudio.model.document import Diagram
 from geostudio.model.editing import flip, rotate
 from geostudio.model.snapping import SnapSettings
 from geostudio.model.templates import TEMPLATES
+from geostudio.model.validation import NOT_TO_SCALE, NOT_TO_SCALE_TEXTS
 from geostudio.render.style import PRESETS, Style
 from geostudio.ui.canvas import Canvas
 from geostudio.ui.combo import Combo
 from geostudio.ui.editor import Editor
 from geostudio.ui.export_dialog import ExportDialog
+from geostudio.ui.fields import check_box, combo_box
 from geostudio.ui.icons import icon
 from geostudio.ui.property_panel import PropertyPanel
 from geostudio.ui.shape_bar import ShapeBar
@@ -53,6 +57,7 @@ from geostudio.ui.translate import translate_tree
 from geostudio.ui.welcome import WelcomeCard
 
 RECENT_LIMIT = 8
+PANEL_WIDTH = 360
 
 # Windows opened by a language change have no other owner, so they are kept here.
 _KEEP: set["MainWindow"] = set()
@@ -90,11 +95,12 @@ class MainWindow(QMainWindow):
         self.canvas = Canvas(self.editor)
         self.panel = PropertyPanel(self.editor)
 
-        splitter = QSplitter()
+        self.splitter = splitter = QSplitter()
         splitter.addWidget(self.canvas)
         splitter.addWidget(self.panel)
         splitter.setStretchFactor(0, 1)
         splitter.setSizes([740, 360])
+        self.panel.setVisible(False)  # the home page has no panel: it shows with a shape
         central = QWidget()
         layout = QHBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -200,6 +206,7 @@ class MainWindow(QMainWindow):
         self.hint_label = QLabel()
         self.statusBar().addWidget(self.hint_label, 1)
         self.editor.selection_changed.connect(self._update_hint)
+        self.editor.selection_changed.connect(self._show_panel)
         self.editor.changed.connect(self._update_hint)
         self._update_hint()
         translate_tree(self)
@@ -230,6 +237,7 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         form = QFormLayout(panel)
         form.setContentsMargins(12, 10, 12, 10)
+        self._add_page_settings(form)
         form.addRow("Snap to grid", self.grid_snap)
         form.addRow("Turn in steps of", self.angle_snap)
         form.addRow("Look of diagram", self.style_box)
@@ -277,6 +285,63 @@ class MainWindow(QMainWindow):
         button.setToolTip("Snapping, grid and look of the diagram")
         button.setObjectName("settings_button")
         return button
+
+    def _add_page_settings(self, form: QFormLayout) -> None:
+        """ "This diagram": the decimal separator and the note under the picture."""
+        heading = QLabel("<b>This diagram</b>")
+        form.addRow(heading)
+        self.separator_box = combo_box(
+            [("Comma (7,5)", ","), ("Point (7.5)", ".")],
+            self.editor.diagram.decimal_separator,
+            lambda sep: self.editor.set_page(list(self.editor.diagram.notes), sep),
+            "separator",
+        )
+        form.addRow("Decimals", self.separator_box)
+        self.scale_box = check_box(
+            'Add "Not drawn to scale"', False, lambda on: self._set_notes(on, None), "not_to_scale"
+        )
+        form.addRow(self.scale_box)
+        self.note_field = QLineEdit()
+        self.note_field.setObjectName("note")
+        self.note_field.editingFinished.connect(self._note_typed)
+        form.addRow("Note", self.note_field)
+        self.editor.changed.connect(self.sync_page_settings)
+        self.sync_page_settings()
+
+    def _page_notes(self) -> tuple[bool, str]:
+        """Whether the "not to scale" note is there, and the other note's text."""
+        notes = [n.text for n in self.editor.diagram.notes]
+        scale = any(t.lower() in NOT_TO_SCALE_TEXTS for t in notes)
+        others = [t for t in notes if t.lower() not in NOT_TO_SCALE_TEXTS]
+        return scale, others[0] if others else ""
+
+    def _set_notes(self, scale: bool | None, free: str | None) -> None:
+        """Change the notes under the picture; `None` keeps that part as it is."""
+        had_scale, had_free = self._page_notes()
+        scale = had_scale if scale is None else scale
+        free = had_free if free is None else free.strip()
+        notes = [Note(tr(NOT_TO_SCALE))] if scale else []
+        if free:
+            notes.append(Note(free))
+        self.editor.set_page(notes, self.editor.diagram.decimal_separator)
+
+    def _note_typed(self) -> None:
+        if self.note_field.isModified():
+            self.note_field.setModified(False)
+            self._set_notes(None, self.note_field.text())
+
+    def sync_page_settings(self) -> None:
+        """Show the diagram's own settings in the Settings pop-up (after any change or load)."""
+        scale, free = self._page_notes()
+        index = self.separator_box.findData(self.editor.diagram.decimal_separator)
+        for widget in (self.separator_box, self.scale_box, self.note_field):
+            widget.blockSignals(True)
+        self.separator_box.setCurrentIndex(max(0, index))
+        self.scale_box.setChecked(scale)
+        if self.note_field.text() != free:
+            self.note_field.setText(free)
+        for widget in (self.separator_box, self.scale_box, self.note_field):
+            widget.blockSignals(False)
 
     def set_language_choice(self) -> None:
         """Switch the whole window to the chosen language, keeping the diagram as it is."""
@@ -360,9 +425,10 @@ class MainWindow(QMainWindow):
             ),
             Step(
                 "Fine-tune",
-                "Type exact lengths and angles here, name the corners, mark equal angles "
-                "and label the sides. Click a side or an angle on the diagram to jump to it.",
-                lambda: self.panel,
+                "Click a shape and a panel opens on the right. Type exact lengths and angles "
+                "there, name the corners, mark equal angles and label the sides. Click a side "
+                "or an angle on the diagram to jump to it.",
+                lambda: self.canvas,
             ),
             Step(
                 "Use it in your paper",
@@ -623,6 +689,17 @@ class MainWindow(QMainWindow):
             + "<br>"
             + tr("Free software under the MIT licence."),
         )
+
+    def _show_panel(self) -> None:
+        """Show the properties panel while a shape is selected, and keep the drawing in place."""
+        wanted = self.editor.selected is not None
+        if wanted == self.panel.isVisible():
+            return
+        self.canvas.keep_view_on_resize()
+        self.panel.setVisible(wanted)
+        if wanted:
+            total = self.splitter.width()
+            self.splitter.setSizes([max(200, total - PANEL_WIDTH), PANEL_WIDTH])
 
     def _update_hint(self) -> None:
         """A plain-language tip for what the user can do now."""

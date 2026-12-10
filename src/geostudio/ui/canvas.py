@@ -142,6 +142,7 @@ class Canvas(QWidget):
         self.editor = editor
         self.scale = 6.0  # pixels per mm
         self.centre = Point(30.0, 20.0)  # model point in the middle of the widget
+        self._keep_view = False
         self.show_grid = False
         self.snap = SnapSettings()
         self._snap_marker: Point | None = None
@@ -535,7 +536,19 @@ class Canvas(QWidget):
         self.update()
         self.place_overlays()
 
+    def keep_view_on_resize(self) -> None:
+        """Keep what is on screen where it is during the next resize (the panel shows or hides)."""
+        self._keep_view = True
+
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        old, new = event.oldSize(), event.size()
+        if self._keep_view and old.width() > 0 and old != new:
+            self._keep_view = False
+            # Pin the top-left corner: shift the centre by half of how much the size changed.
+            self.centre = Point(
+                self.centre.x + (new.width() - old.width()) / (2 * self.scale),
+                self.centre.y - (new.height() - old.height()) / (2 * self.scale),
+            )
         self.update()
         self.place_overlays()
 

@@ -26,8 +26,8 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 ## Make a diagram in a minute
 
 1. Pick a shape from the list on the left (or start from an example on the start screen).
-2. Drag the blue squares to reshape it, or type exact lengths and angles in the panel on the
-   right. Click a side or angle to jump to its marks.
+2. Drag the blue squares to reshape it, or type exact lengths and angles in the panel that
+   opens on the right when you click a shape. Click a side or angle to jump to its marks.
 3. Press **Copy for Word**, then paste into your document. The picture is 300 DPI.
 
 ## Features
@@ -65,8 +65,9 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 | Move or rotate | Drag inside the shape, or drag the round handle above it |
 | Take the tour | Help > Quick tour (it also runs the first time you start the app) |
 | Light or dark | Settings > Colour scheme |
+| Decimal comma or point, "Not drawn to scale", a note under the picture | Settings > This diagram |
 | Move a label | Drag the label; double-click it to retype it |
-| Markings | Right-click a corner or side, or use the panel on the right |
+| Markings | Right-click a corner or side, or use the panel on the right. An angle mark is an arc, or the little square at exactly 90° |
 | Snap | Dragged points snap to other objects' vertices, midpoints and lines; toolbar adds a grid (1 or 5 mm) and a rotation step (1, 5 or 15°). Hold Shift to skip |
 | Duplicate | Ctrl+D copies the selected shape (letters become A', B', C') |
 | Parallel line | Right-click a triangle's side, then *Add parallel line through opposite vertex* |

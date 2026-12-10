@@ -27,7 +27,8 @@ class WelcomeCard(QFrame):
         layout.addWidget(title)
         intro = QLabel(
             "<b>1.</b> Pick a shape from the list on the left.<br>"
-            "<b>2.</b> Drag the blue squares to change it, or type exact sizes on the right.<br>"
+            "<b>2.</b> Drag the blue squares to change it, or type exact sizes in the panel "
+            "that opens on the right.<br>"
             "<b>3.</b> Press <b>Copy for Word</b>, then paste into your paper."
         )
         intro.setWordWrap(True)

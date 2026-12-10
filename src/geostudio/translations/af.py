@@ -64,6 +64,15 @@ EXACT: dict[str, str] = {
     "How the diagram is drawn": "Hoe die diagram geteken word",
     "Colour scheme": "Kleurskema",
     "Language": "Taal",
+    "Needs an equal side: attach the shape to a square or rectangle.": (
+        "Het ’n gelyke sy nodig: heg die vorm aan ’n vierkant of reghoek vas."
+    ),
+    "Needs a parallel side: attach the shape to a square or rectangle.": (
+        "Het ’n ewewydige sy nodig: heg die vorm aan ’n vierkant of reghoek vas."
+    ),
+    "This diagram": "Hierdie diagram",
+    "Automatic (arc, square at 90°)": "Outomaties (boog, vierkantjie by 90°)",
+    "Angle mark (automatic)": "Hoekmerk (outomaties)",
     "Open &recent": "Maak &onlangse oop",
     "No recent files": "Geen onlangse lêers nie",
     "Look of this shape": "Voorkoms van hierdie vorm",
@@ -102,11 +111,12 @@ EXACT: dict[str, str] = {
         "<span style='font-size:20pt; font-weight:600'>Kom ons teken ’n diagram</span>"
     ),
     "<b>1.</b> Pick a shape from the list on the left.<br>"
-    "<b>2.</b> Drag the blue squares to change it, or type exact sizes on the right.<br>"
+    "<b>2.</b> Drag the blue squares to change it, or type exact sizes in the panel "
+    "that opens on the right.<br>"
     "<b>3.</b> Press <b>Copy for Word</b>, then paste into your paper.": (
         "<b>1.</b> Kies ’n vorm uit die lys aan die linkerkant.<br>"
         "<b>2.</b> Sleep die blou vierkante om dit te verander, of tik presiese groottes "
-        "aan die regterkant.<br>"
+        "in die paneel wat regs oopmaak.<br>"
         "<b>3.</b> Druk <b>Kopieer vir Word</b> en plak dit in jou vraestel."
     ),
     "Or start from an example": "Of begin met ’n voorbeeld",
@@ -438,10 +448,12 @@ EXACT: dict[str, str] = {
         "skuif. Sleep ’n letter om dit te skuif, of dubbelklik op ’n letter om dit oor te tik. "
         "Regsklik op ’n hoek of sy vir meer merke."
     ),
-    "Type exact lengths and angles here, name the corners, mark equal angles and label the "
-    "sides. Click a side or an angle on the diagram to jump to it.": (
-        "Tik hier presiese lengtes en hoeke, benoem die hoekpunte, merk gelyke hoeke en benoem "
-        "die sye. Klik op ’n sy of ’n hoek op die diagram om daarheen te spring."
+    "Click a shape and a panel opens on the right. Type exact lengths and angles there, name "
+    "the corners, mark equal angles and label the sides. Click a side or an angle on the "
+    "diagram to jump to it.": (
+        "Klik op ’n vorm en ’n paneel maak regs oop. Tik daar presiese lengtes en hoeke, "
+        "benoem die hoekpunte, merk gelyke hoeke en benoem die sye. Klik op ’n sy of ’n hoek "
+        "op die diagram om daarheen te spring."
     ),
     "Press <b>Copy for Word</b>, then paste into your document. <b>Save picture</b> makes a "
     "file instead.": (

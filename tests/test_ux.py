@@ -383,22 +383,28 @@ def test_ticking_show_size_or_typing_a_label_turns_the_angle_mark_on(
 ) -> None:
     from PySide6.QtWidgets import QCheckBox, QLineEdit
 
-    from geostudio.model.annotations import AngleStyle
-    from geostudio.model.shapes import TriangleKind
+    from geostudio.model.annotations import AngleMark, AngleStyle
+    from geostudio.model.shapes import Triangle, TriangleKind
     from geostudio.ui.sections import Section
 
     shape = window.editor.add_triangle(TriangleKind.SCALENE)
+
+    def mark(index: int) -> AngleMark:
+        found = window.editor.diagram.shape(shape.id)
+        assert isinstance(found, Triangle)
+        return found.angles[index]
+
     window.panel.rebuild()
     for section in window.panel.findChildren(Section):
         section.header.setChecked(True)
     window.panel.rebuild()
     for section in window.panel.findChildren(Section):
         section.header.setChecked(True)
-    assert window.editor.diagram.shape(shape.id).angles[0].style == AngleStyle.NONE
+    assert mark(0).style == AngleStyle.NONE
     box = window.panel.findChild(QCheckBox, "angle0_value")
     assert box is not None
     box.setChecked(True)
-    assert window.editor.diagram.shape(shape.id).angles[0].style == AngleStyle.AUTO
+    assert mark(0).style == AngleStyle.AUTO
     window.panel.rebuild()
     for section in window.panel.findChildren(Section):
         section.header.setChecked(True)
@@ -407,4 +413,122 @@ def test_ticking_show_size_or_typing_a_label_turns_the_angle_mark_on(
     field.setText("x")
     field.setModified(True)
     field.editingFinished.emit()
-    assert window.editor.diagram.shape(shape.id).angles[1].style == AngleStyle.AUTO
+    assert mark(1).style == AngleStyle.AUTO
+
+
+def _open_all(window: MainWindow) -> None:
+    from geostudio.ui.sections import Section
+
+    for section in window.panel.findChildren(Section):
+        section.header.setChecked(True)
+
+
+def test_marks_that_need_a_matching_side_are_greyed_out_with_a_hint(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QLabel, QSpinBox
+
+    from geostudio.model.shapes import TriangleKind
+    from geostudio.ui.canvas import Target
+
+    triangle = window.editor.add_triangle(TriangleKind.SCALENE)
+    window.panel.rebuild()
+    _open_all(window)
+    for name in ("arrows0", "ticks0"):
+        box = window.panel.findChild(QSpinBox, name)
+        assert box is not None and not box.isEnabled()
+        assert "square or rectangle" in box.toolTip()
+    hints = [
+        label.text()
+        for label in window.panel.findChildren(QLabel)
+        if "square or rectangle" in label.text()
+    ]
+    assert hints
+    menu = window.canvas.context_menu(Target("side", triangle.id, 0, ""))
+    entry = next(a for a in menu.actions() if a.text() == "Parallel arrow >")
+    assert not entry.isEnabled() and "square or rectangle" in entry.toolTip()
+
+
+def test_marks_are_offered_once_a_square_shares_the_side(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QSpinBox
+
+    from geostudio.model.factory import new_quadrilateral
+    from geostudio.model.geometry import Point
+    from geostudio.model.shapes import Polygon, QuadKind, TriangleKind
+
+    triangle = window.editor.add_triangle(TriangleKind.SCALENE)
+    window.editor.add_shape(lambda sid, used: new_quadrilateral(sid, QuadKind.SQUARE))
+    square = window.editor.diagram.shapes[1]
+    assert isinstance(triangle, Polygon) and isinstance(square, Polygon)
+    a, b = triangle.side_ends(0)
+    # Put the square's first side exactly on the triangle's first side.
+    square.points = [a, b, b + Point(0, 40), a + Point(0, 40)]
+    window.editor.select(triangle.id)
+    window.panel.rebuild()
+    _open_all(window)
+    box = window.panel.findChild(QSpinBox, "arrows0")
+    assert box is not None and box.isEnabled()
+
+
+def test_label_box_is_greyed_while_show_size_is_on(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QCheckBox, QLineEdit
+
+    from geostudio.model.shapes import TriangleKind
+
+    window.editor.add_triangle(TriangleKind.SCALENE)
+    window.panel.rebuild()
+    _open_all(window)
+    label = window.panel.findChild(QLineEdit, "side0")
+    shown = window.panel.findChild(QCheckBox, "show_value0")
+    assert label is not None and shown is not None
+    label.setText("5 cm")
+    label.setModified(True)
+    label.editingFinished.emit()
+    window.panel.rebuild()
+    _open_all(window)
+    label = window.panel.findChild(QLineEdit, "side0")
+    shown = window.panel.findChild(QCheckBox, "show_value0")
+    assert label is not None and shown is not None and label.isEnabled()
+    shown.setChecked(True)
+    window.panel.rebuild()
+    _open_all(window)
+    label = window.panel.findChild(QLineEdit, "side0")
+    assert label is not None and not label.isEnabled() and label.text() == "5 cm"
+    shown = window.panel.findChild(QCheckBox, "show_value0")
+    assert shown is not None
+    shown.setChecked(False)
+    window.panel.rebuild()
+    _open_all(window)
+    label = window.panel.findChild(QLineEdit, "side0")
+    assert label is not None and label.isEnabled() and label.text() == "5 cm"
+
+
+def test_the_home_page_has_no_panel(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.model.shapes import TriangleKind
+
+    assert not window.panel.isVisible()
+    shape = window.editor.add_triangle(TriangleKind.SCALENE)
+    QApplication.processEvents()
+    assert window.panel.isVisible() and window.panel.width() >= 300
+    window.editor.select(None)
+    QApplication.processEvents()
+    assert not window.panel.isVisible()
+    window.editor.select(shape.id)
+    QApplication.processEvents()
+    assert window.panel.isVisible()
+
+
+def test_the_drawing_stays_put_when_the_canvas_changes_size(window: MainWindow) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    from geostudio.model.geometry import Point
+
+    canvas = window.canvas
+    point = Point(12.0, 7.0)
+    for width, height in ((canvas.width() + 300, canvas.height()), (500, canvas.height() - 40)):
+        before = canvas.to_screen(point)
+        canvas.keep_view_on_resize()
+        canvas.setFixedSize(width, height)
+        QApplication.processEvents()
+        after = canvas.to_screen(point)
+        assert abs(after.x() - before.x()) < 0.5 and abs(after.y() - before.y()) < 0.5

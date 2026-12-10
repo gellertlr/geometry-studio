@@ -4,7 +4,6 @@ from functools import partial
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -36,7 +35,6 @@ from geostudio.model.validation import (
 )
 from geostudio.ui.circle_panel import CircleFields
 from geostudio.ui.editor import Editor
-from geostudio.ui.fields import check_box, combo_box, text_field
 from geostudio.ui.line_panel import AngleSetupFields, LineFields, ParallelFields
 from geostudio.ui.look_panel import LookFields
 from geostudio.ui.polygon_panel import PolygonFields
@@ -98,41 +96,7 @@ class PropertyPanel(QScrollArea):
     # Nothing selected ----------------------------------------------------------------
 
     def _page_section(self, layout: QVBoxLayout) -> None:
-        diagram = self.editor.diagram
-        layout.addWidget(QLabel("<b>Diagram</b>"))
-        texts = [note.text for note in diagram.notes]
-        others = [
-            note.text for note in diagram.notes if note.text.lower() not in NOT_TO_SCALE_TEXTS
-        ]
-
-        def set_notes(to_scale_note: bool, free: str) -> None:
-            notes = [Note(tr(NOT_TO_SCALE))] if to_scale_note else []
-            if free.strip():
-                notes.append(Note(free.strip()))
-            self.editor.set_page(notes, diagram.decimal_separator)
-
-        current = any(t.lower() in NOT_TO_SCALE_TEXTS for t in texts)
-        free = others[0] if others else ""
-        layout.addWidget(
-            check_box(
-                tr('Add "Not drawn to scale"'),
-                current,
-                lambda on: set_notes(on, free),
-                "not_to_scale",
-            )
-        )
-        form = QFormLayout()
-        form.addRow("Note", text_field(free, lambda text: set_notes(current, text), "note"))
-        form.addRow(
-            "Decimals",
-            combo_box(
-                [("Comma (7,5)", ","), ("Point (7.5)", ".")],
-                diagram.decimal_separator,
-                lambda sep: self.editor.set_page(list(diagram.notes), sep),
-                "separator",
-            ),
-        )
-        layout.addLayout(form)
+        """With nothing selected the panel is hidden; this only matters if it is shown."""
         self._issues(layout, None)
         hint = QLabel("Click a shape to edit it, or add one from the list on the left.")
         hint.setWordWrap(True)

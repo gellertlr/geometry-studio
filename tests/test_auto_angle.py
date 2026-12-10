@@ -6,7 +6,7 @@ from geostudio.model.annotations import AngleMark, AngleStyle
 from geostudio.model.document import Diagram, from_dict, to_dict
 from geostudio.model.factory import new_angle, new_triangle
 from geostudio.model.lines import set_sector
-from geostudio.model.shapes import TriangleKind
+from geostudio.model.shapes import Triangle, TriangleKind
 from geostudio.render.primitives import Arc, Path
 from geostudio.render.svg import render
 
@@ -42,11 +42,13 @@ def test_turn_on_only_changes_an_angle_that_has_no_mark() -> None:
 def test_old_arc_and_none_marks_load_unchanged() -> None:
     triangle = new_triangle("t", TriangleKind.SCALENE)
     triangle.angles[0].style = AngleStyle.ARC
-    again = from_dict(to_dict(Diagram([triangle])))
-    assert [m.style for m in again.shapes[0].angles][:2] == [AngleStyle.ARC, AngleStyle.NONE]
+    again = from_dict(to_dict(Diagram([triangle]))).shapes[0]
+    assert isinstance(again, Triangle)
+    assert [m.style for m in again.angles][:2] == [AngleStyle.ARC, AngleStyle.NONE]
     triangle.angles[1].style = AngleStyle.AUTO
-    again = from_dict(to_dict(Diagram([triangle])))
-    assert again.shapes[0].angles[1].style == AngleStyle.AUTO
+    again = from_dict(to_dict(Diagram([triangle]))).shapes[0]
+    assert isinstance(again, Triangle)
+    assert again.angles[1].style == AngleStyle.AUTO
 
 
 @pytest.mark.parametrize("arcs", [2, 3])

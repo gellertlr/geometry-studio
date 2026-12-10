@@ -21,7 +21,8 @@ from samples import SAMPLES
 
 from geostudio.app import create_application
 from geostudio.io.export import ExportOptions, Format
-from geostudio.model.annotations import ConstructionKind
+from geostudio.model.annotations import ConstructionKind, Note
+from geostudio.model.document import Diagram
 from geostudio.model.editing import rotate
 from geostudio.model.geometry import Point, direction, distance
 from geostudio.model.lines import PairKind, pair_indices
@@ -223,14 +224,24 @@ def test_type_change_extras_and_warning(window: MainWindow) -> None:
     assert shape(window).exterior_angles[0].mark.label == "y"
 
 
-def test_page_settings_when_nothing_is_selected(window: MainWindow) -> None:
+def test_page_settings_live_in_the_settings_pop_up(window: MainWindow) -> None:
     settle()
-    find(window, QCheckBox, "not_to_scale").setChecked(True)
+    window.scale_box.setChecked(True)
     settle()
-    type_into(window, "note", "Figure 1")
+    window.note_field.setText("Figure 1")
+    window.note_field.setModified(True)
+    window.note_field.editingFinished.emit()
     assert [n.text for n in window.editor.diagram.notes] == ["Not drawn to scale", "Figure 1"]
-    find(window, QComboBox, "separator").activated.emit(1)
+    window.separator_box.setCurrentIndex(1)
+    window.separator_box.activated.emit(1)
     assert window.editor.diagram.decimal_separator == "."
+    window.editor.history.undo()  # the separator change is one undoable step
+    assert window.editor.diagram.decimal_separator == ","
+    # Opening another diagram shows that diagram's own settings.
+    window.new_from_template(lambda: Diagram([], [Note("Hello")], "."))
+    assert window.separator_box.currentData() == "."
+    assert not window.scale_box.isChecked()
+    assert window.note_field.text() == "Hello"
 
 
 @pytest.mark.parametrize("part", ["vertex", "angle", "side", "body"])
@@ -240,11 +251,19 @@ def test_context_menus(window: MainWindow, part: str) -> None:
     # Choose the second entry: a real change for each kind of menu.
     actions = [a for a in menu.actions() if not a.isSeparator()]
     chosen = actions[-1] if part == "body" else actions[1]
+    if part == "side":
+        # A lone scalene triangle has no equal sides, so the mark is greyed out.
+        assert not chosen.isEnabled()
+        window.editor.delete_selected()
+        add(window, TriangleKind.ISOSCELES)
+        menu = window.canvas.context_menu(Target(part, "shape1", 0))
+        actions = [a for a in menu.actions() if not a.isSeparator()]
+        chosen = actions[1]
     chosen.trigger()
     if part in ("vertex", "angle"):
         assert shapes(window)[0].angles[1].style == "auto"
     elif part == "side":
-        assert shapes(window)[0].sides[1].ticks == 1
+        assert [s.ticks for s in shapes(window)[0].sides] == [1, 0, 1]
     else:
         assert window.editor.diagram.shapes == []
 

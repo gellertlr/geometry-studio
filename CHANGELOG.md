@@ -4,6 +4,8 @@
 
 ### Added
 
+- The angle mark is automatic: an arc, or the little square at exactly 90°. Turning on an
+  angle (choosing a mark, ticking Show size or typing a label) gives it this mark.
 - Regular polygons: choose which radii to draw, one by one (or All / None). The angle at the
   centre can be marked between each pair of neighbouring drawn radii (for example A and E of a
   hexagon give 240° and 120°). Old files that showed all radii open as before.
@@ -18,6 +20,9 @@
 
 ### Changed
 
+- The home page has no properties panel: it opens on the right when a shape is selected, and
+  the drawing stays where it is. The decimal separator, "Not drawn to scale" and the note under
+  the picture are in Settings, under "This diagram".
 - Parallel arrows and equal-side marks now go on every side the shape's type pairs together
   (both opposite sides of a rectangle, both equal sides of an isosceles triangle, ...) in one
   undoable step, from the panel and the right-click menu.
