@@ -52,6 +52,7 @@ jobs:
             dist/*.tar.gz
             dist/*.AppImage
           if-no-files-found: error
+          retention-days: 1  # only needed until the publish job has copied them to the release
 
   publish:
     needs: build

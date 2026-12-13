@@ -2,6 +2,10 @@
 
 ## 0.1.5
 
+### Changed
+
+- The release build keeps its temporary build files for 1 day instead of 90, which saves GitHub Actions storage. The finished downloads stay on the release.
+
 ### Added
 
 - **Protractor** (toolbar button, View menu, Ctrl+Shift+P): a see-through protractor laid over the
