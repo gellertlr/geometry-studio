@@ -34,15 +34,25 @@ def test_the_half_disc_is_above_the_baseline_until_flipped() -> None:
     assert protractor.covers(Point(0, -30)) and not protractor.covers(Point(0, 30))
 
 
-def test_readings_follow_the_two_scales() -> None:
+def test_the_scale_reads_from_the_right_until_reversed() -> None:
     protractor = Protractor(Point(0, 0))
-    outer, inner = protractor.reading(Point(10, 10)) or (0.0, 0.0)
-    assert outer == pytest.approx(45) and inner == pytest.approx(135)
+    assert protractor.reading(Point(10, 10)) == pytest.approx(45)
+    protractor.reversed = True
+    assert protractor.reading(Point(10, 10)) == pytest.approx(135)
     assert protractor.reading(Point(0, -10)) is None  # below the baseline
     assert protractor.reading(Point(RADIUS + 5, 1)) is None  # outside the scale
-    turned = Protractor(Point(0, 0), rotation=90.0)  # baseline now points up
-    outer, _ = turned.reading(Point(-10, 10)) or (0.0, 0.0)  # along the old 45 degree line
-    assert outer == pytest.approx(45 + 90 - 90) or outer == pytest.approx(135)
+
+
+def test_reversing_from_the_menu_keeps_the_protractor_where_it_is(window: MainWindow) -> None:
+    window.protractor_action.trigger()
+    protractor = window.canvas.protractor
+    assert protractor is not None
+    before = (protractor.centre, protractor.rotation, protractor.flipped)
+    window.reverse_protractor_action.trigger()
+    assert protractor.reversed
+    assert (protractor.centre, protractor.rotation, protractor.flipped) == before
+    window.reverse_protractor_action.trigger()
+    assert not protractor.reversed
 
 
 def test_turning_aims_the_handle_at_the_pointer() -> None:

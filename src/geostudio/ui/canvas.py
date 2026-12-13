@@ -372,6 +372,12 @@ class Canvas(QWidget):
             self.protractor.flipped = not self.protractor.flipped
             self.update()
 
+    def reverse_protractor(self) -> None:
+        """Count the protractor's scale from the other end."""
+        if self.protractor is not None:
+            self.protractor.reversed = not self.protractor.reversed
+            self.update()
+
     def _protractor_part(self, position: QPointF) -> str:
         """ "turn" or "size" over a handle, "move" over the body, "" elsewhere."""
         if self.protractor is None:
@@ -408,6 +414,7 @@ class Canvas(QWidget):
     def protractor_menu(self) -> QMenu:
         """Right-click menu on the protractor."""
         menu = QMenu(self)
+        menu.addAction("Reverse scale", self.reverse_protractor)
         menu.addAction("Flip over", self.flip_protractor)
         menu.addAction("Turn flat", self._level_protractor)
         menu.addAction("Hide protractor", lambda: self.set_protractor_visible(False))

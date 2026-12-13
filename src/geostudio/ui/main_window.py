@@ -128,6 +128,12 @@ class MainWindow(QMainWindow):
             [QKeySequence("Ctrl+Shift+F")],
             on_toolbar=False,
         )
+        self.reverse_protractor_action = self._action(
+            "Reverse protractor scale",
+            self.canvas.reverse_protractor,
+            [QKeySequence("Ctrl+Shift+R")],
+            on_toolbar=False,
+        )
         self.toolbar.addSeparator()
         self.export_options = ExportOptions()
         # A focused text field takes Ctrl+C for itself, so this only copies the picture
@@ -471,6 +477,7 @@ class MainWindow(QMainWindow):
         for action in (
             self.grid_action,
             self.protractor_action,
+            self.reverse_protractor_action,
             self.flip_protractor_action,
             self.zoom_in,
             self.zoom_out,

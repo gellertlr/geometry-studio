@@ -49,6 +49,8 @@ EXACT: dict[str, str] = {
         "Plaas 'n gradeboog oor die diagram om te wys hoe om 'n hoek te meet (Ctrl+Shift+P)"
     ),
     "Flip over": "Draai om",
+    "Reverse scale": "Keer die skaal om",
+    "Reverse protractor scale": "Keer die gradeboogskaal om",
     "Turn flat": "Maak gelyk",
     "Hide protractor": "Versteek gradeboog",
     "Show grid (Ctrl+G)": "Wys rooster (Ctrl+G)",

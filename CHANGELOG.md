@@ -10,7 +10,8 @@
 ### Changed
 
 - The protractor looks like a school protractor: a clear middle, a frosted band with large bold
-  numbers that follow the curve, the inner scale in blue, and a centimetre ruler on the flat edge.
+  numbers that follow the curve, and a centimetre ruler on the flat edge. It has one scale, which
+  can be reversed to count from the other end (right-click, View menu or Ctrl+Shift+R).
 - The release build keeps its temporary build files for 1 day instead of 90, which saves GitHub Actions storage. The finished downloads stay on the release.
 
 ### Added
@@ -19,7 +20,7 @@
   diagram for showing a class how to measure an angle. Drag it to move it (its centre mark jumps
   onto nearby corners; hold Shift to switch that off), drag the round handle on the baseline to
   turn it, right-click to flip it over, level it or hide it. While the pointer is over the scale
-  a red line shows the reading on both scales. Degree lines run from the centre to the scale every
+  a red line shows the reading on the scale. Degree lines run from the centre to the scale every
   10° (90° stronger), as on a real one. Turning sticks to the direction of a nearby side (hold
   Shift to turn freely) and the square handle on the rim resizes it (25 to 100 mm). It is true to size (radius 50 mm), zooms with the
   diagram and is a teaching aid only: it is never saved, exported or copied to Word.

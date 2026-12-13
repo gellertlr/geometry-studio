@@ -5,8 +5,8 @@ never exported. It lives in model millimetres, so it zooms with the diagram and 
 true to a real protractor (radius 50 mm).
 
 Local frame: the centre mark is the origin and the baseline runs along +x. The half disc lies
-on the +y side (the -y side when the protractor is flipped). The outer scale reads 0° on the
-right and 180° on the left; the inner scale reads the other way round, like a real one.
+on the +y side (the -y side when the protractor is flipped). It carries one scale, which reads
+0° on the right and 180° on the left, or the other way round when reversed.
 """
 
 import math
@@ -23,11 +23,9 @@ MIN_RADIUS = 25.0
 MAX_RADIUS = 100.0
 HANDLE_RADIUS = 5.0  # pixels
 SNAP_DEGREES = 4.0  # a turn this close to the direction of a side sticks to it
-BAND_INNER = 26.0  # mm on a full-size protractor: inside this the plastic is clear
-INNER_RING = 37.0  # mm on a full-size protractor: where the inner scale's ticks start
+BAND_INNER = 37.0  # mm on a full-size protractor: inside this the plastic is clear
 
 INK = QColor("#111111")
-INNER_INK = QColor("#0b4f9c")  # the inner scale is blue, so a class can tell the two apart
 GUIDE = QColor(40, 60, 80, 90)
 EDGE = QColor("#33647f")
 CLEAR = QColor(205, 232, 246, 45)
@@ -44,6 +42,7 @@ class Protractor:
     centre: Point = Point(0.0, 0.0)
     rotation: float = 0.0  # degrees, anticlockwise: direction of the baseline
     flipped: bool = False  # half disc below the baseline instead of above it
+    reversed: bool = False  # 0° on the left instead of on the right
     radius: float = RADIUS  # mm, the outer edge of the scale
 
     @property
@@ -134,14 +133,17 @@ class Protractor:
         """Set the size so the rim handle is under `point`."""
         self.radius = max(MIN_RADIUS, min(distance(point, self.centre), MAX_RADIUS))
 
-    def reading(self, point: Point) -> tuple[float, float] | None:
-        """The outer and inner scale readings in degrees for the line from the centre through
-        `point`, or None when the point is not over the half disc."""
+    def scale_value(self, degrees: float) -> float:
+        """What the scale shows `degrees` round from the right-hand end of the baseline."""
+        return 180 - degrees if self.reversed else degrees
+
+    def reading(self, point: Point) -> float | None:
+        """What the scale reads for the line from the centre through `point`, or None when
+        the point is not over the half disc."""
         local = self.to_local(point)
         if local.y < 0 or local.length > self.radius or local.length < 1e-6:
             return None
-        outer = math.degrees(math.atan2(local.y, local.x))
-        return outer, 180.0 - outer
+        return self.scale_value(math.degrees(math.atan2(local.y, local.x)))
 
     # Painting ------------------------------------------------------------------------
 
@@ -155,7 +157,7 @@ class Protractor:
         """Draw the protractor. `to_screen` maps model points to pixels; `scale` is px per mm.
 
         It looks like a school protractor: clear plastic in the middle, a frosted band that
-        carries the two scales, and a ruler along the flat edge. Its colours are fixed, so it
+        carries the scale, and a ruler along the flat edge. Its colours are fixed, so it
         reads the same in the light and the dark theme.
         """
         painter.save()
@@ -188,16 +190,7 @@ class Protractor:
             length, width = _tick(degrees)
             painter.setPen(QPen(INK, width))
             painter.drawLine(polar(radius, degrees), polar(radius - length * k, degrees))
-        # Inner scale: its own ticks on a ring inside the outer numbers.
-        ring = INNER_RING * k
-        painter.setPen(QPen(INNER_INK, 0.9))
-        painter.drawPolyline(arc(ring))
-        for degrees in range(0, 181):
-            length, width = _tick(degrees)
-            painter.setPen(QPen(INNER_INK, width))
-            painter.drawLine(polar(ring, degrees), polar(ring + length * 0.6 * k, degrees))
-
-        # Numbers every 10 degrees: outer scale from the right, inner scale from the left.
+        # Numbers every 10 degrees, counted from the right, or from the left when reversed.
         font = QFont()
         font.setBold(True)
         font.setPixelSize(max(9, round(3.3 * k * scale)))
@@ -206,14 +199,8 @@ class Protractor:
             # The end numbers are lifted a little so that they sit clear of the baseline.
             placed = min(max(degrees, 3), 177)
             outward = self.rotation + self.side * placed
-            self._number(painter, polar(radius - 7.2 * k, placed), outward, degrees, INK)
-        # The inner scale has less room round its arc, so its figures are a little smaller.
-        font.setPixelSize(max(9, round(2.8 * k * scale)))
-        painter.setFont(font)
-        for degrees in range(0, 181, 10):
-            placed = min(max(degrees, 3), 177)
-            outward = self.rotation + self.side * placed
-            self._number(painter, polar(ring - 3.4 * k, placed), outward, 180 - degrees, INNER_INK)
+            where = polar(radius - 7.2 * k, placed)
+            self._number(painter, where, outward, self.scale_value(degrees), INK)
 
         self._paint_ruler(painter, at, scale)
 
@@ -244,13 +231,12 @@ class Protractor:
         if hover is not None:
             reading = self.reading(hover)
             if reading is not None:
-                outer, inner = reading
+                along = self.scale_value(reading)  # back to the angle round from the right
                 painter.setPen(QPen(READING, 1.8))
-                painter.drawLine(middle, polar(radius, outer))
+                painter.drawLine(middle, polar(radius, along))
                 font.setPixelSize(16)
                 painter.setFont(font)
-                label = f"{outer:.0f}°   (inner scale {inner:.0f}°)"
-                self._tag(painter, polar(radius + 5.0 * k, outer), label)
+                self._tag(painter, polar(radius + 5.0 * k, along), f"{reading:.0f}°")
         painter.restore()
 
     def _paint_body(
@@ -311,9 +297,11 @@ class Protractor:
                 self._number(painter, where, self.rotation + 90.0, abs(mm) // 10, INK)
 
     @staticmethod
-    def _number(painter: QPainter, where: QPointF, outward: float, value: int, ink: QColor) -> None:
+    def _number(
+        painter: QPainter, where: QPointF, outward: float, value: float, ink: QColor
+    ) -> None:
         """A number centred on `where` with its top towards `outward` (model degrees)."""
-        text = str(value)
+        text = f"{value:.0f}"
         metrics = painter.fontMetrics()
         width, height = metrics.horizontalAdvance(text) + 4, metrics.ascent() + 2
         box = QRectF(-width / 2, -height / 2, width, height)
