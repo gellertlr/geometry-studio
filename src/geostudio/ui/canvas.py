@@ -289,9 +289,7 @@ class Canvas(QWidget):
             )
         self._paint_handles(painter)
         if self.protractor is not None:
-            self.protractor.paint(
-                painter, self.to_screen, self.scale, QColor(current().ink), self._hover
-            )
+            self.protractor.paint(painter, self.to_screen, self.scale, self._hover)
         if self._snap_marker is not None:
             at = self.to_screen(self._snap_marker)
             painter.setPen(QPen(QColor("#e65100"), 2))

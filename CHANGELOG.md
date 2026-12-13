@@ -2,8 +2,15 @@
 
 ## 0.1.5
 
+### Fixed
+
+- The shape panel could need sideways scrolling in Afrikaans with some system fonts (it did on
+  Ubuntu). It now widens to fit its contents.
+
 ### Changed
 
+- The protractor looks like a school protractor: a clear middle, a frosted band with large bold
+  numbers that follow the curve, the inner scale in blue, and a centimetre ruler on the flat edge.
 - The release build keeps its temporary build files for 1 day instead of 90, which saves GitHub Actions storage. The finished downloads stay on the release.
 
 ### Added

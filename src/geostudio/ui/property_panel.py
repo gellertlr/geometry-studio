@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -46,6 +46,9 @@ NOT_TO_SCALE = "Not drawn to scale"
 SECTION_TONES = ("teal", "violet", "green", "rose")
 
 
+MIN_WIDTH = 340  # pixels; wider only if the contents need it
+
+
 class PropertyPanel(QScrollArea):
     """Rebuilt from the model whenever the diagram or selection changes."""
 
@@ -55,7 +58,7 @@ class PropertyPanel(QScrollArea):
         self._open: set[str] = set()  # titles of the sections left open
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setMinimumWidth(340)
+        self.setMinimumWidth(MIN_WIDTH)
         # Rebuild on the next turn of the event loop: a widget must not be destroyed
         # while it is still delivering the signal that caused the change.
         self._pending = ""
@@ -92,7 +95,29 @@ class PropertyPanel(QScrollArea):
         layout.addStretch()
         self.setWidget(body)
         translate_tree(body)
+        body.installEventFilter(self)
+        self._widen_to_fit()
         self.verticalScrollBar().setValue(scroll)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """Check the width again when the contents change, e.g. when a section is opened."""
+        handled = super().eventFilter(watched, event)
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self._widen_to_fit()
+        return handled
+
+    def _widen_to_fit(self) -> None:
+        """Never narrower than the contents need, so there is no sideways scrolling.
+
+        Text widths differ between computers (fonts) and languages, so a fixed width is not
+        enough.
+        """
+        body = self.widget()
+        if body is None:
+            return
+        bar = self.verticalScrollBar().sizeHint().width()
+        needed = body.minimumSizeHint().width() + bar + 2 * self.frameWidth()
+        self.setMinimumWidth(max(MIN_WIDTH, needed))
 
     # Nothing selected ----------------------------------------------------------------
 

@@ -23,6 +23,18 @@ MIN_RADIUS = 25.0
 MAX_RADIUS = 100.0
 HANDLE_RADIUS = 5.0  # pixels
 SNAP_DEGREES = 4.0  # a turn this close to the direction of a side sticks to it
+BAND_INNER = 26.0  # mm on a full-size protractor: inside this the plastic is clear
+INNER_RING = 37.0  # mm on a full-size protractor: where the inner scale's ticks start
+
+INK = QColor("#111111")
+INNER_INK = QColor("#0b4f9c")  # the inner scale is blue, so a class can tell the two apart
+GUIDE = QColor(40, 60, 80, 90)
+EDGE = QColor("#33647f")
+CLEAR = QColor(205, 232, 246, 45)
+FROSTED = QColor(236, 246, 252, 150)
+PATCH = QColor(255, 255, 255, 215)
+HANDLE_EDGE = QColor("#2f6f9f")
+READING = QColor("#d84315")
 
 
 @dataclass
@@ -138,14 +150,18 @@ class Protractor:
         painter: QPainter,
         to_screen: Callable[[Point], QPointF],
         scale: float,
-        ink: QColor,
         hover: Point | None = None,
     ) -> None:
-        """Draw the protractor. `to_screen` maps model points to pixels; `scale` is px per mm."""
+        """Draw the protractor. `to_screen` maps model points to pixels; `scale` is px per mm.
+
+        It looks like a school protractor: clear plastic in the middle, a frosted band that
+        carries the two scales, and a ruler along the flat edge. Its colours are fixed, so it
+        reads the same in the light and the dark theme.
+        """
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         radius, k = self.radius, self.k
-        reach = radius + self.overhang
 
         def at(x: float, y: float) -> QPointF:
             return to_screen(self.to_model(Point(x, y)))
@@ -154,64 +170,64 @@ class Protractor:
             angle = math.radians(degrees)
             return at(distance_mm * math.cos(angle), distance_mm * math.sin(angle))
 
-        # The body: a half disc on a strip, see-through so the diagram shows beneath it.
-        body = QPainterPath()
-        body.moveTo(at(-reach, -self.strip))
-        body.lineTo(at(reach, -self.strip))
-        body.lineTo(at(reach, 0))
-        body.lineTo(at(radius, 0))
-        for degrees in range(0, 181, 3):
-            body.lineTo(polar(radius, degrees))
-        body.lineTo(at(-reach, 0))
-        body.closeSubpath()
-        painter.setBrush(QColor(120, 190, 235, 85))
-        painter.setPen(QPen(ink, 1.3))
-        painter.drawPath(body)
-        painter.drawLine(at(-reach, 0), at(reach, 0))
+        def arc(distance_mm: float, start: int = 0, end: int = 180) -> list[QPointF]:
+            step = 1 if end >= start else -1
+            return [polar(distance_mm, d) for d in range(start, end + step, step)]
 
-        # The degree lines of a real protractor: a thin line from the centre out to the scale
-        # at every 10 degrees (the 90 one stronger), and a ring where the inner scale starts.
-        inner_edge = radius - 17.0 * k
-        faint = QColor(ink)
-        faint.setAlpha(110)
+        clear_edge = BAND_INNER * k
+        self._paint_body(painter, at, arc, clear_edge)
+
+        # Degree lines through the clear window, from the centre to the scales.
         for degrees in range(10, 180, 10):
-            painter.setPen(QPen(ink if degrees == 90 else faint, 1.1 if degrees == 90 else 0.7))
-            painter.drawLine(polar(2.0 * k, degrees), polar(inner_edge, degrees))
-        painter.setPen(QPen(faint, 0.7))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        ring = QPainterPath()
-        ring.moveTo(polar(inner_edge, 0))
-        for degrees in range(1, 181):
-            ring.lineTo(polar(inner_edge, degrees))
-        painter.drawPath(ring)
+            strong = degrees == 90
+            painter.setPen(QPen(INK if strong else GUIDE, 1.4 if strong else 0.8))
+            painter.drawLine(polar(3.0 * k, degrees), polar(clear_edge, degrees))
 
-        # Ticks every degree, longer at 5 and longest at 10, on both scales.
-        painter.setPen(QPen(ink, 0.8))
+        # Outer scale: ticks on the rim, one for every degree.
         for degrees in range(0, 181):
-            length = (4.0 if degrees % 10 == 0 else 2.8 if degrees % 5 == 0 else 1.6) * k
-            painter.drawLine(polar(radius, degrees), polar(radius - length, degrees))
-            painter.drawLine(polar(inner_edge, degrees), polar(inner_edge + length * 0.8, degrees))
+            length, width = _tick(degrees)
+            painter.setPen(QPen(INK, width))
+            painter.drawLine(polar(radius, degrees), polar(radius - length * k, degrees))
+        # Inner scale: its own ticks on a ring inside the outer numbers.
+        ring = INNER_RING * k
+        painter.setPen(QPen(INNER_INK, 0.9))
+        painter.drawPolyline(arc(ring))
+        for degrees in range(0, 181):
+            length, width = _tick(degrees)
+            painter.setPen(QPen(INNER_INK, width))
+            painter.drawLine(polar(ring, degrees), polar(ring + length * 0.6 * k, degrees))
 
         # Numbers every 10 degrees: outer scale from the right, inner scale from the left.
         font = QFont()
-        font.setPixelSize(max(7, round(2.6 * k * scale)))
+        font.setBold(True)
+        font.setPixelSize(max(9, round(3.3 * k * scale)))
         painter.setFont(font)
         for degrees in range(0, 181, 10):
-            outer_at = polar(radius - 7.0 * k, degrees)
-            inner_at = polar(radius - 13.0 * k, degrees)
-            self._number(painter, outer_at, str(degrees), scale * k, ink)
-            self._number(painter, inner_at, str(180 - degrees), scale * k, ink)
+            # The end numbers are lifted a little so that they sit clear of the baseline.
+            placed = min(max(degrees, 3), 177)
+            outward = self.rotation + self.side * placed
+            self._number(painter, polar(radius - 7.2 * k, placed), outward, degrees, INK)
+        # The inner scale has less room round its arc, so its figures are a little smaller.
+        font.setPixelSize(max(9, round(2.8 * k * scale)))
+        painter.setFont(font)
+        for degrees in range(0, 181, 10):
+            placed = min(max(degrees, 3), 177)
+            outward = self.rotation + self.side * placed
+            self._number(painter, polar(ring - 3.4 * k, placed), outward, 180 - degrees, INNER_INK)
 
-        # The centre mark.
-        painter.setPen(QPen(ink, 1.1))
+        self._paint_ruler(painter, at, scale)
+
+        # The centre mark: a cross with a small open ring to put on the corner of the angle.
         middle = at(0, 0)
-        painter.drawLine(at(-3 * k, 0), at(3 * k, 0))
-        painter.drawLine(at(0, -3 * k), at(0, 3 * k))
-        painter.drawEllipse(middle, 0.9 * k * scale, 0.9 * k * scale)
+        painter.setPen(QPen(INK, 1.4))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(at(-5 * k, 0), at(5 * k, 0))
+        painter.drawLine(at(0, -3 * k), at(0, 5 * k))
+        painter.drawEllipse(middle, 1.2 * k * scale, 1.2 * k * scale)
 
         # Two handles: the round one on the baseline turns it, the square one on the rim resizes.
         painter.setBrush(QColor("white"))
-        painter.setPen(QPen(QColor("#2f6f9f"), 1.6))
+        painter.setPen(QPen(HANDLE_EDGE, 1.8))
         turn = to_screen(self.to_model(self.turn_handle))
         painter.drawEllipse(turn, HANDLE_RADIUS, HANDLE_RADIUS)
         size = to_screen(self.to_model(self.size_handle))
@@ -229,23 +245,88 @@ class Protractor:
             reading = self.reading(hover)
             if reading is not None:
                 outer, inner = reading
-                painter.setPen(QPen(QColor("#d84315"), 1.2))
+                painter.setPen(QPen(READING, 1.8))
                 painter.drawLine(middle, polar(radius, outer))
+                font.setPixelSize(16)
+                painter.setFont(font)
                 label = f"{outer:.0f}°   (inner scale {inner:.0f}°)"
                 self._tag(painter, polar(radius + 5.0 * k, outer), label)
         painter.restore()
 
+    def _paint_body(
+        self,
+        painter: QPainter,
+        at: Callable[[float, float], QPointF],
+        arc: Callable[..., list[QPointF]],
+        clear_edge: float,
+    ) -> None:
+        """The plastic: a nearly clear half disc and strip, with a frosted band for the scales."""
+        radius = self.radius
+        reach = radius + self.overhang
+        outline = QPainterPath(at(-reach, -self.strip))
+        for point in [at(reach, -self.strip), at(reach, 0), *arc(radius), at(-reach, 0)]:
+            outline.lineTo(point)
+        outline.closeSubpath()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(CLEAR)
+        painter.drawPath(outline)
+
+        band = QPainterPath(at(radius, 0))
+        for point in [*arc(radius), *arc(clear_edge, 180, 0)]:
+            band.lineTo(point)
+        band.closeSubpath()
+        painter.setBrush(FROSTED)
+        painter.drawPath(band)
+        strip = QPainterPath(at(-reach, -self.strip))
+        for point in [at(reach, -self.strip), at(reach, 0), at(-reach, 0)]:
+            strip.lineTo(point)
+        strip.closeSubpath()
+        painter.drawPath(strip)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(EDGE, 2.0))
+        painter.drawPath(outline)
+        painter.setPen(QPen(EDGE, 1.0))
+        painter.drawPolyline(arc(clear_edge))
+        painter.drawLine(at(-reach, 0), at(reach, 0))
+
+    def _paint_ruler(
+        self, painter: QPainter, at: Callable[[float, float], QPointF], scale: float
+    ) -> None:
+        """Millimetre ticks along the flat edge, counted in centimetres from the centre.
+
+        The ticks are true millimetres whatever size the protractor is drawn at.
+        """
+        furthest = int(self.radius)
+        bottom = -self.strip
+        font = QFont()
+        font.setPixelSize(max(8, round(2.2 * self.k * scale)))
+        painter.setFont(font)
+        for mm in range(-furthest, furthest + 1):
+            length = 2.4 if mm % 10 == 0 else 1.8 if mm % 5 == 0 else 1.1
+            painter.setPen(QPen(INK, 0.8))
+            painter.drawLine(at(mm, bottom), at(mm, bottom + length * self.k))
+            if mm % 10 == 0 and mm != 0:  # the centre mark stands for 0
+                where = at(mm, bottom + 4.2 * self.k)
+                self._number(painter, where, self.rotation + 90.0, abs(mm) // 10, INK)
+
     @staticmethod
-    def _number(painter: QPainter, where: QPointF, text: str, scale: float, ink: QColor) -> None:
-        """A scale number centred on `where`, drawn upright."""
+    def _number(painter: QPainter, where: QPointF, outward: float, value: int, ink: QColor) -> None:
+        """A number centred on `where` with its top towards `outward` (model degrees)."""
+        text = str(value)
+        metrics = painter.fontMetrics()
+        width, height = metrics.horizontalAdvance(text) + 4, metrics.ascent() + 2
+        box = QRectF(-width / 2, -height / 2, width, height)
+        painter.save()
+        painter.translate(where)
+        painter.rotate(90.0 - outward)
+        # A pale patch behind the digits keeps them readable over any line underneath.
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(PATCH)
+        painter.drawRoundedRect(box, 3, 3)
         painter.setPen(QPen(ink))
-        width = len(text) * 2.0 * scale
-        height = 3.4 * scale
-        painter.drawText(
-            QRectF(where.x() - width / 2, where.y() - height / 2, width, height),
-            int(Qt.AlignmentFlag.AlignCenter),
-            text,
-        )
+        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+        painter.restore()
 
     @staticmethod
     def _tag(painter: QPainter, where: QPointF, text: str) -> None:
@@ -254,11 +335,20 @@ class Protractor:
         box = QRectF(
             where.x() + 4,
             where.y() - metrics.height() / 2,
-            metrics.horizontalAdvance(text) + 10,
-            metrics.height() + 4,
+            metrics.horizontalAdvance(text) + 12,
+            metrics.height() + 6,
         )
-        painter.setBrush(QColor(255, 255, 255, 235))
-        painter.setPen(QPen(QColor("#d84315"), 1))
+        painter.setBrush(QColor("white"))
+        painter.setPen(QPen(READING, 1.5))
         painter.drawRoundedRect(box, 4, 4)
-        painter.setPen(QPen(QColor("#222222")))
+        painter.setPen(QPen(INK))
         painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+
+
+def _tick(degrees: int) -> tuple[float, float]:
+    """Length (mm on a full-size protractor) and pen width of the tick for one degree."""
+    if degrees % 10 == 0:
+        return 4.2, 1.6
+    if degrees % 5 == 0:
+        return 3.2, 1.2
+    return 2.0, 0.7

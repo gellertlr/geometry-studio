@@ -222,7 +222,7 @@ EXACT: dict[str, str] = {
     "Name the ends of the rays": "Benoem die punte van die strale",
     "Name the lines": "Benoem die lyne",
     "Size and name": "Grootte en naam",
-    "Add chords, tangents and angles": "Voeg koorde, raaklyne en hoeke by",
+    "Add chords, tangents and angles": "Koorde, raaklyne en hoeke",
     "Type": "Tipe",
     "Shading": "Skakering",
     "No shading": "Geen skakering",
