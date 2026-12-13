@@ -18,11 +18,11 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 
 from geostudio.model.geometry import Point, distance, heading
 
-RADIUS = 50.0  # mm, the outer edge of the scale
-STRIP = 6.0  # mm, the margin below the baseline
-OVERHANG = 4.0  # mm, how far the strip sticks out past the scale on each side
-HANDLE_AT = RADIUS + OVERHANG + 5.0  # mm from the centre along the baseline
+RADIUS = 50.0  # mm, the outer edge of the scale at the start (a real protractor's size)
+MIN_RADIUS = 25.0
+MAX_RADIUS = 100.0
 HANDLE_RADIUS = 5.0  # pixels
+SNAP_DEGREES = 4.0  # a turn this close to the direction of a side sticks to it
 
 
 @dataclass
@@ -32,6 +32,32 @@ class Protractor:
     centre: Point = Point(0.0, 0.0)
     rotation: float = 0.0  # degrees, anticlockwise: direction of the baseline
     flipped: bool = False  # half disc below the baseline instead of above it
+    radius: float = RADIUS  # mm, the outer edge of the scale
+
+    @property
+    def k(self) -> float:
+        """How much bigger or smaller than a real protractor this one is drawn."""
+        return self.radius / RADIUS
+
+    @property
+    def strip(self) -> float:
+        """Width in mm of the margin below the baseline."""
+        return 6.0 * self.k
+
+    @property
+    def overhang(self) -> float:
+        """How far in mm the strip sticks out past the scale on each side."""
+        return 4.0 * self.k
+
+    @property
+    def turn_handle(self) -> Point:
+        """Local position of the round handle that turns the protractor."""
+        return Point(self.radius + self.overhang + 5.0 * self.k, 0.0)
+
+    @property
+    def size_handle(self) -> Point:
+        """Local position of the square handle on the rim that resizes the protractor."""
+        return Point(0.0, self.radius)
 
     # Geometry ------------------------------------------------------------------------
 
@@ -61,23 +87,46 @@ class Protractor:
         """True if the point is on the half disc or its strip."""
         local = self.to_local(point)
         if local.y >= 0:
-            return local.length <= RADIUS
-        return abs(local.x) <= RADIUS + OVERHANG and local.y >= -STRIP
+            return local.length <= self.radius
+        return abs(local.x) <= self.radius + self.overhang and local.y >= -self.strip
 
-    def on_handle(self, point: Point, scale: float) -> bool:
-        """True if the point is on the round rotate handle (`scale` is pixels per mm)."""
-        return distance(point, self.to_model(Point(HANDLE_AT, 0.0))) * scale <= HANDLE_RADIUS + 3
+    def on_turn_handle(self, point: Point, scale: float) -> bool:
+        """True if the point is on the round handle (`scale` is pixels per mm)."""
+        handle = self.to_model(self.turn_handle)
+        return distance(point, handle) * scale <= HANDLE_RADIUS + 3
 
-    def rotate_towards(self, point: Point) -> None:
-        """Turn the baseline so the rotate handle points at `point`."""
-        if distance(point, self.centre) > 1e-6:
-            self.rotation = heading(point - self.centre)
+    def on_size_handle(self, point: Point, scale: float) -> bool:
+        """True if the point is on the square handle on the rim."""
+        handle = self.to_model(self.size_handle)
+        return distance(point, handle) * scale <= HANDLE_RADIUS + 3
+
+    def rotate_towards(self, point: Point, lines: list[tuple[Point, Point]] | None = None) -> None:
+        """Turn the baseline so the turn handle points at `point`.
+
+        With `lines` (the sides of the shapes), a turn within a few degrees of a side's
+        direction lines the baseline up with that side exactly.
+        """
+        if distance(point, self.centre) <= 1e-6:
+            return
+        turn = heading(point - self.centre)
+        best = SNAP_DEGREES
+        for start, end in lines or []:
+            along = heading(end - start)
+            for direction in (along, along + 180.0):
+                gap = abs((turn - direction + 180.0) % 360.0 - 180.0)
+                if gap <= best:
+                    best, turn = gap, direction % 360.0
+        self.rotation = turn
+
+    def resize_towards(self, point: Point) -> None:
+        """Set the size so the rim handle is under `point`."""
+        self.radius = max(MIN_RADIUS, min(distance(point, self.centre), MAX_RADIUS))
 
     def reading(self, point: Point) -> tuple[float, float] | None:
         """The outer and inner scale readings in degrees for the line from the centre through
         `point`, or None when the point is not over the half disc."""
         local = self.to_local(point)
-        if local.y < 0 or local.length > RADIUS or local.length < 1e-6:
+        if local.y < 0 or local.length > self.radius or local.length < 1e-6:
             return None
         outer = math.degrees(math.atan2(local.y, local.x))
         return outer, 180.0 - outer
@@ -95,59 +144,85 @@ class Protractor:
         """Draw the protractor. `to_screen` maps model points to pixels; `scale` is px per mm."""
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        radius, k = self.radius, self.k
+        reach = radius + self.overhang
 
         def at(x: float, y: float) -> QPointF:
             return to_screen(self.to_model(Point(x, y)))
 
-        def polar(radius: float, degrees: float) -> QPointF:
+        def polar(distance_mm: float, degrees: float) -> QPointF:
             angle = math.radians(degrees)
-            return at(radius * math.cos(angle), radius * math.sin(angle))
+            return at(distance_mm * math.cos(angle), distance_mm * math.sin(angle))
 
         # The body: a half disc on a strip, see-through so the diagram shows beneath it.
         body = QPainterPath()
-        body.moveTo(at(-RADIUS - OVERHANG, -STRIP))
-        body.lineTo(at(RADIUS + OVERHANG, -STRIP))
-        body.lineTo(at(RADIUS + OVERHANG, 0))
-        body.lineTo(at(RADIUS, 0))
+        body.moveTo(at(-reach, -self.strip))
+        body.lineTo(at(reach, -self.strip))
+        body.lineTo(at(reach, 0))
+        body.lineTo(at(radius, 0))
         for degrees in range(0, 181, 3):
-            body.lineTo(polar(RADIUS, degrees))
-        body.lineTo(at(-RADIUS - OVERHANG, 0))
+            body.lineTo(polar(radius, degrees))
+        body.lineTo(at(-reach, 0))
         body.closeSubpath()
         painter.setBrush(QColor(120, 190, 235, 85))
         painter.setPen(QPen(ink, 1.3))
         painter.drawPath(body)
-        painter.drawLine(at(-RADIUS - OVERHANG, 0), at(RADIUS + OVERHANG, 0))
+        painter.drawLine(at(-reach, 0), at(reach, 0))
+
+        # The degree lines of a real protractor: a thin line from the centre out to the scale
+        # at every 10 degrees (the 90 one stronger), and a ring where the inner scale starts.
+        inner_edge = radius - 17.0 * k
+        faint = QColor(ink)
+        faint.setAlpha(110)
+        for degrees in range(10, 180, 10):
+            painter.setPen(QPen(ink if degrees == 90 else faint, 1.1 if degrees == 90 else 0.7))
+            painter.drawLine(polar(2.0 * k, degrees), polar(inner_edge, degrees))
+        painter.setPen(QPen(faint, 0.7))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        ring = QPainterPath()
+        ring.moveTo(polar(inner_edge, 0))
+        for degrees in range(1, 181):
+            ring.lineTo(polar(inner_edge, degrees))
+        painter.drawPath(ring)
 
         # Ticks every degree, longer at 5 and longest at 10, on both scales.
         painter.setPen(QPen(ink, 0.8))
         for degrees in range(0, 181):
-            length = 4.0 if degrees % 10 == 0 else 2.8 if degrees % 5 == 0 else 1.6
-            painter.drawLine(polar(RADIUS, degrees), polar(RADIUS - length, degrees))
-            inner = RADIUS - 17.0
-            painter.drawLine(polar(inner, degrees), polar(inner + length * 0.8, degrees))
+            length = (4.0 if degrees % 10 == 0 else 2.8 if degrees % 5 == 0 else 1.6) * k
+            painter.drawLine(polar(radius, degrees), polar(radius - length, degrees))
+            painter.drawLine(polar(inner_edge, degrees), polar(inner_edge + length * 0.8, degrees))
 
         # Numbers every 10 degrees: outer scale from the right, inner scale from the left.
         font = QFont()
-        font.setPixelSize(max(7, round(2.6 * scale)))
+        font.setPixelSize(max(7, round(2.6 * k * scale)))
         painter.setFont(font)
         for degrees in range(0, 181, 10):
-            self._number(painter, polar(RADIUS - 7.0, degrees), degrees, str(degrees), scale, ink)
-            self._number(
-                painter, polar(RADIUS - 13.0, degrees), degrees, str(180 - degrees), scale, ink
-            )
+            outer_at = polar(radius - 7.0 * k, degrees)
+            inner_at = polar(radius - 13.0 * k, degrees)
+            self._number(painter, outer_at, str(degrees), scale * k, ink)
+            self._number(painter, inner_at, str(180 - degrees), scale * k, ink)
 
-        # The centre mark and a line up from it at 90 degrees.
+        # The centre mark.
         painter.setPen(QPen(ink, 1.1))
         middle = at(0, 0)
-        painter.drawLine(at(-3, 0), at(3, 0))
-        painter.drawLine(at(0, -3), at(0, 3))
-        painter.drawEllipse(middle, 0.9 * scale, 0.9 * scale)
+        painter.drawLine(at(-3 * k, 0), at(3 * k, 0))
+        painter.drawLine(at(0, -3 * k), at(0, 3 * k))
+        painter.drawEllipse(middle, 0.9 * k * scale, 0.9 * k * scale)
 
-        # The round handle on the baseline, which turns the protractor.
-        handle = at(HANDLE_AT, 0)
+        # Two handles: the round one on the baseline turns it, the square one on the rim resizes.
         painter.setBrush(QColor("white"))
         painter.setPen(QPen(QColor("#2f6f9f"), 1.6))
-        painter.drawEllipse(handle, HANDLE_RADIUS, HANDLE_RADIUS)
+        turn = to_screen(self.to_model(self.turn_handle))
+        painter.drawEllipse(turn, HANDLE_RADIUS, HANDLE_RADIUS)
+        size = to_screen(self.to_model(self.size_handle))
+        painter.drawRect(
+            QRectF(
+                size.x() - HANDLE_RADIUS,
+                size.y() - HANDLE_RADIUS,
+                2 * HANDLE_RADIUS,
+                2 * HANDLE_RADIUS,
+            )
+        )
 
         # While the pointer is over the scale, show the line it points along and what it reads.
         if hover is not None:
@@ -155,15 +230,13 @@ class Protractor:
             if reading is not None:
                 outer, inner = reading
                 painter.setPen(QPen(QColor("#d84315"), 1.2))
-                painter.drawLine(middle, polar(RADIUS, outer))
+                painter.drawLine(middle, polar(radius, outer))
                 label = f"{outer:.0f}°   (inner scale {inner:.0f}°)"
-                self._tag(painter, polar(RADIUS + 5.0, outer), label)
+                self._tag(painter, polar(radius + 5.0 * k, outer), label)
         painter.restore()
 
     @staticmethod
-    def _number(
-        painter: QPainter, where: QPointF, degrees: float, text: str, scale: float, ink: QColor
-    ) -> None:
+    def _number(painter: QPainter, where: QPointF, text: str, scale: float, ink: QColor) -> None:
         """A scale number centred on `where`, drawn upright."""
         painter.setPen(QPen(ink))
         width = len(text) * 2.0 * scale

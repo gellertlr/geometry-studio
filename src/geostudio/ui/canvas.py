@@ -62,6 +62,7 @@ from geostudio.model.snapping import (
     SnapSettings,
     snap_move,
     snap_point,
+    snap_sites,
     snap_turn,
 )
 from geostudio.model.whole import make_whole
@@ -374,12 +375,14 @@ class Canvas(QWidget):
             self.update()
 
     def _protractor_part(self, position: QPointF) -> str:
-        """ "turn" over the rotate handle, "move" over the body, "" elsewhere."""
+        """ "turn" or "size" over a handle, "move" over the body, "" elsewhere."""
         if self.protractor is None:
             return ""
         point = self.to_model(position)
-        if self.protractor.on_handle(point, self.scale):
+        if self.protractor.on_turn_handle(point, self.scale):
             return "turn"
+        if self.protractor.on_size_handle(point, self.scale):
+            return "size"
         return "move" if self.protractor.covers(point) else ""
 
     def _drag_protractor(self, position: QPointF, shift: bool) -> None:
@@ -389,7 +392,10 @@ class Canvas(QWidget):
             return
         point = self.to_model(position)
         if self._proto_drag == "turn":
-            protractor.rotate_towards(point)
+            sides = [] if shift else snap_sites(self.editor.diagram, "")[1]
+            protractor.rotate_towards(point, sides)
+        elif self._proto_drag == "size":
+            protractor.resize_towards(point)
         else:
             centre = point - self._proto_grab
             if not shift:  # the centre mark jumps onto a nearby corner
