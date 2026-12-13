@@ -43,6 +43,14 @@ EXACT: dict[str, str] = {
     "Duplicate": "Dupliseer",
     "Duplicate (Ctrl+D)": "Dupliseer (Ctrl+D)",
     "Show grid": "Wys rooster",
+    "Protractor": "Gradeboog",
+    "Flip protractor": "Draai gradeboog om",
+    "Lay a protractor over the diagram to show how to measure an angle (Ctrl+Shift+P)": (
+        "Plaas 'n gradeboog oor die diagram om te wys hoe om 'n hoek te meet (Ctrl+Shift+P)"
+    ),
+    "Flip over": "Draai om",
+    "Turn flat": "Maak gelyk",
+    "Hide protractor": "Versteek gradeboog",
     "Show grid (Ctrl+G)": "Wys rooster (Ctrl+G)",
     "Zoom in": "Zoem in",
     "Zoom in (Ctrl++)": "Zoem in (Ctrl++)",

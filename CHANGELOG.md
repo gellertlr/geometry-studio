@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.5
+
+### Added
+
+- **Protractor** (toolbar button, View menu, Ctrl+Shift+P): a see-through protractor laid over the
+  diagram for showing a class how to measure an angle. Drag it to move it (its centre mark jumps
+  onto nearby corners; hold Shift to switch that off), drag the round handle on the baseline to
+  turn it, right-click to flip it over, level it or hide it. While the pointer is over the scale
+  a red line shows the reading on both scales. It is true to size (radius 50 mm), zooms with the
+  diagram and is a teaching aid only: it is never saved, exported or copied to Word.
+
 ## 0.1.4
 
 ### Tests

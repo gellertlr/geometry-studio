@@ -38,9 +38,7 @@ def scaled(diagram: Diagram, factor: float) -> Diagram:
             continue
         for index, side in enumerate(shape.sides):
             if side.show_value and not side.label:
-                side.label = format_length(
-                    shape.side_length(index), separator, shape.whole_numbers
-                )
+                side.label = format_length(shape.side_length(index), separator, shape.whole_numbers)
         shape.points = [p * factor for p in shape.points]
         for exterior in shape.exterior_angles:
             exterior.length *= factor
@@ -86,9 +84,7 @@ def _scale_straight(
         shape.spacing *= factor
         shape.overhang *= factor
     else:
-        _written_out(
-            shape.mark, distance(shape.start, shape.end), separator, shape.whole_numbers
-        )
+        _written_out(shape.mark, distance(shape.start, shape.end), separator, shape.whole_numbers)
         shape.start, shape.end = shape.start * factor, shape.end * factor
 
 

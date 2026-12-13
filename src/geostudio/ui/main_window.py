@@ -114,6 +114,21 @@ class MainWindow(QMainWindow):
             "Redo", history.redo, [QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")], "redo"
         )
         self.toolbar.addSeparator()
+        self.protractor_action = self._action(
+            "Protractor", self._toggle_protractor, [QKeySequence("Ctrl+Shift+P")], "protractor"
+        )
+        self.protractor_action.setCheckable(True)
+        self.protractor_action.setToolTip(
+            "Lay a protractor over the diagram to show how to measure an angle (Ctrl+Shift+P)"
+        )
+        self.canvas.protractor_shown.connect(self.protractor_action.setChecked)
+        self.flip_protractor_action = self._action(
+            "Flip protractor",
+            self.canvas.flip_protractor,
+            [QKeySequence("Ctrl+Shift+F")],
+            on_toolbar=False,
+        )
+        self.toolbar.addSeparator()
         self.export_options = ExportOptions()
         # A focused text field takes Ctrl+C for itself, so this only copies the picture
         # when no text is being edited.
@@ -351,6 +366,8 @@ class MainWindow(QMainWindow):
         fresh.angle_snap.setCurrentIndex(self.angle_snap.currentIndex())
         fresh._set_snap()
         fresh._toggle_grid()
+        fresh.canvas.protractor = self.canvas.protractor
+        fresh.protractor_action.setChecked(self.canvas.protractor is not None)
         if self.isMaximized():
             fresh.showMaximized()
         else:
@@ -451,7 +468,14 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self.export_action)
         file_menu.addSeparator()
         view = self.menuBar().addMenu("&View")
-        for action in (self.grid_action, self.zoom_in, self.zoom_out, self.fit_action):
+        for action in (
+            self.grid_action,
+            self.protractor_action,
+            self.flip_protractor_action,
+            self.zoom_in,
+            self.zoom_out,
+            self.fit_action,
+        ):
             view.addAction(action)
         help_menu = self.menuBar().addMenu("&Help")
         tour_action = help_menu.addAction("Quick tour")
@@ -626,6 +650,9 @@ class MainWindow(QMainWindow):
             grid=float(self.grid_snap.currentData()),
             angle=int(self.angle_snap.currentData()),
         )
+
+    def _toggle_protractor(self) -> None:
+        self.canvas.set_protractor_visible(self.protractor_action.isChecked())
 
     def _toggle_grid(self) -> None:
         self.canvas.show_grid = self.grid_action.isChecked()

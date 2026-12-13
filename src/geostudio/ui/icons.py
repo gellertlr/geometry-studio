@@ -127,6 +127,20 @@ def _rotate(p: QPainterPath) -> None:
     p.lineTo(12, 7)
 
 
+def _protractor(p: QPainterPath) -> None:
+    p.moveTo(2.5, 18)
+    p.lineTo(21.5, 18)
+    p.arcMoveTo(QRectF(2.5, 6.5, 19, 23), 0)
+    p.moveTo(21.5, 18)
+    p.arcTo(QRectF(2.5, 6.5, 19, 23), 0, 180)
+    p.moveTo(12, 18)
+    p.lineTo(12, 15)
+    p.moveTo(12, 18)
+    p.lineTo(6.5, 11.8)
+    p.moveTo(12, 18)
+    p.lineTo(17.5, 11.8)
+
+
 def _gear(p: QPainterPath) -> None:
     p.addEllipse(QPointF(12, 12), 3.2, 3.2)
     for turn in range(8):
@@ -160,6 +174,7 @@ _DRAWINGS: dict[str, Callable[[QPainterPath], None]] = {
     "duplicate": _duplicate,
     "flip": _flip,
     "rotate": _rotate,
+    "protractor": _protractor,
     "settings": _gear,
     "help": _help,
 }
@@ -178,6 +193,7 @@ TONES = {
     "flip": "violet",
     "rotate": "violet",
     "trash": "rose",
+    "protractor": "green",
     "settings": "green",
     "help": "green",
 }

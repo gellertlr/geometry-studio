@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QByteArray, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import QByteArray, QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
@@ -68,6 +68,7 @@ from geostudio.model.whole import make_whole
 from geostudio.render.primitives import Text
 from geostudio.render.svg import Rendering, render
 from geostudio.ui.editor import Editor
+from geostudio.ui.protractor import RADIUS, Protractor
 from geostudio.ui.theme import current
 from geostudio.ui.translate import translate_tree
 
@@ -138,12 +139,18 @@ class Target:
 class Canvas(QWidget):
     """Shows the diagram and lets the user drag it about."""
 
+    protractor_shown = Signal(bool)  # the protractor appeared or was taken away
+
     def __init__(self, editor: Editor, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.editor = editor
         self.scale = 6.0  # pixels per mm
         self.centre = Point(30.0, 20.0)  # model point in the middle of the widget
         self._keep_view = False
+        self.protractor: Protractor | None = None  # the teaching overlay; None while hidden
+        self._proto_drag = ""  # "move" or "turn" while the protractor is being dragged
+        self._proto_grab = Point(0.0, 0.0)
+        self._hover: Point | None = None
         self.show_grid = False
         self.snap = SnapSettings()
         self._snap_marker: Point | None = None
@@ -280,6 +287,10 @@ class Canvas(QWidget):
                 QRectF(corner.x(), corner.y(), area.width * self.scale, area.height * self.scale),
             )
         self._paint_handles(painter)
+        if self.protractor is not None:
+            self.protractor.paint(
+                painter, self.to_screen, self.scale, QColor(current().ink), self._hover
+            )
         if self._snap_marker is not None:
             at = self.to_screen(self._snap_marker)
             painter.setPen(QPen(QColor("#e65100"), 2))
@@ -345,6 +356,70 @@ class Canvas(QWidget):
                 )
             )
 
+    # Protractor --------------------------------------------------------------------
+
+    def set_protractor_visible(self, on: bool) -> None:
+        """Lay the protractor over the middle of the view, or take it away again."""
+        if not on:
+            self.protractor = None
+        elif self.protractor is None:
+            self.protractor = Protractor(self.centre - Point(0.0, RADIUS / 2))
+        self.protractor_shown.emit(self.protractor is not None)
+        self.update()
+
+    def flip_protractor(self) -> None:
+        """Put the half disc on the other side of the baseline."""
+        if self.protractor is not None:
+            self.protractor.flipped = not self.protractor.flipped
+            self.update()
+
+    def _protractor_part(self, position: QPointF) -> str:
+        """ "turn" over the rotate handle, "move" over the body, "" elsewhere."""
+        if self.protractor is None:
+            return ""
+        point = self.to_model(position)
+        if self.protractor.on_handle(point, self.scale):
+            return "turn"
+        return "move" if self.protractor.covers(point) else ""
+
+    def _drag_protractor(self, position: QPointF, shift: bool) -> None:
+        """Move or turn the protractor to follow the pointer."""
+        protractor = self.protractor
+        if protractor is None:
+            return
+        point = self.to_model(position)
+        if self._proto_drag == "turn":
+            protractor.rotate_towards(point)
+        else:
+            centre = point - self._proto_grab
+            if not shift:  # the centre mark jumps onto a nearby corner
+                reach = 9 / self.scale
+                corners = [c for s in self.editor.diagram.shapes for c in handles(s)]
+                near = [c for c in corners if distance(c, centre) <= reach]
+                if near:
+                    centre = min(near, key=lambda c: distance(c, centre))
+            protractor.centre = centre
+        self.update()
+
+    def protractor_menu(self) -> QMenu:
+        """Right-click menu on the protractor."""
+        menu = QMenu(self)
+        menu.addAction("Flip over", self.flip_protractor)
+        menu.addAction("Turn flat", self._level_protractor)
+        menu.addAction("Hide protractor", lambda: self.set_protractor_visible(False))
+        translate_tree(menu)
+        return menu
+
+    def _level_protractor(self) -> None:
+        if self.protractor is not None:
+            self.protractor.rotation = 0.0
+            self.update()
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802
+        self._hover = None
+        self.update()
+        super().leaveEvent(event)
+
     # Hit testing -------------------------------------------------------------------
 
     def target_at(self, position: QPointF) -> Target | None:
@@ -403,6 +478,11 @@ class Canvas(QWidget):
             self._pan_from = position
             return
         if event.button() != Qt.MouseButton.LeftButton:
+            return
+        part = self._protractor_part(position)
+        if part and self.protractor is not None:  # the protractor lies on top of everything
+            self._proto_drag = part
+            self._proto_grab = self.to_model(position) - self.protractor.centre
             return
         target = self.target_at(position)
         if target is None:
@@ -470,6 +550,13 @@ class Canvas(QWidget):
             self.update()
             self.place_overlays()
             return
+        if self._proto_drag:
+            shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            self._drag_protractor(position, shift)
+            return
+        if self.protractor is not None:
+            self._hover = self.to_model(position)
+            self.update()
         if self._drag is None or self._original is None:
             return
         self._shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -514,12 +601,18 @@ class Canvas(QWidget):
         self._reselected = False
         self._shift = False
         self._keep_view = False
+        self.set_protractor_visible(False)
+        self._proto_drag = ""
+        self._hover = None
         self.show_grid = False
         self.snap = SnapSettings()
         self.fit()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         self._pan_from = None
+        if self._proto_drag:
+            self._proto_drag = ""
+            return
         preview, original = self._preview, self._original
         clicked = self._drag if preview is None else None
         self._drag = self._preview = self._original = None
@@ -585,6 +678,9 @@ class Canvas(QWidget):
         self.editor.edit(lambda s: translate(s, step), merge_key=f"nudge:{shape.id}")
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802
+        if self._protractor_part(QPointF(event.pos())):
+            self.protractor_menu().exec(QPoint(event.globalPos()))
+            return
         target = self.target_at(QPointF(event.pos()))
         if target is None:
             return

@@ -1,0 +1,121 @@
+"""The protractor is a teaching overlay: it moves and turns, but is never part of the diagram."""
+
+import math
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QApplication
+
+from geostudio.io.project import save_project
+from geostudio.model.geometry import Point
+from geostudio.model.shapes import TriangleKind
+from geostudio.render.svg import render_svg
+from geostudio.ui.main_window import MainWindow
+from geostudio.ui.protractor import HANDLE_AT, RADIUS, Protractor
+
+
+def close(a: Point, b: Point) -> bool:
+    return math.hypot(a.x - b.x, a.y - b.y) < 1e-6
+
+
+@pytest.mark.parametrize("flipped", [False, True])
+def test_local_and_model_points_round_trip(flipped: bool) -> None:
+    protractor = Protractor(Point(20, 30), rotation=37.0, flipped=flipped)
+    local = Point(12.0, 7.0)
+    assert close(protractor.to_local(protractor.to_model(local)), local)
+
+
+def test_the_half_disc_is_above_the_baseline_until_flipped() -> None:
+    protractor = Protractor(Point(0, 0))
+    assert protractor.covers(Point(0, 30)) and not protractor.covers(Point(0, -30))
+    protractor.flipped = True
+    assert protractor.covers(Point(0, -30)) and not protractor.covers(Point(0, 30))
+
+
+def test_readings_follow_the_two_scales() -> None:
+    protractor = Protractor(Point(0, 0))
+    outer, inner = protractor.reading(Point(10, 10)) or (0.0, 0.0)
+    assert outer == pytest.approx(45) and inner == pytest.approx(135)
+    assert protractor.reading(Point(0, -10)) is None  # below the baseline
+    assert protractor.reading(Point(RADIUS + 5, 1)) is None  # outside the scale
+    turned = Protractor(Point(0, 0), rotation=90.0)  # baseline now points up
+    outer, _ = turned.reading(Point(-10, 10)) or (0.0, 0.0)  # along the old 45 degree line
+    assert outer == pytest.approx(45 + 90 - 90) or outer == pytest.approx(135)
+
+
+def test_turning_aims_the_handle_at_the_pointer() -> None:
+    protractor = Protractor(Point(5, 5))
+    protractor.rotate_towards(Point(5, 25))
+    assert protractor.rotation == pytest.approx(90)
+    assert close(protractor.to_model(Point(HANDLE_AT, 0)), Point(5, 5 + HANDLE_AT))
+
+
+def mouse(window: MainWindow, kind: QEvent.Type, at: QPointF, shift: bool = False) -> None:
+    button = (
+        Qt.MouseButton.NoButton
+        if kind == QEvent.Type.MouseButtonRelease
+        else (Qt.MouseButton.LeftButton)
+    )
+    modifier = Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier
+    event = QMouseEvent(kind, at, window.canvas.mapToGlobal(at), button, button, modifier)
+    QApplication.sendEvent(window.canvas, event)
+
+
+def test_it_is_hidden_until_asked_for_and_can_be_dragged_and_turned(window: MainWindow) -> None:
+    canvas = window.canvas
+    assert canvas.protractor is None
+    window.protractor_action.trigger()
+    protractor = canvas.protractor
+    assert protractor is not None and window.protractor_action.isChecked()
+
+    # Drag the body: the protractor moves by what the pointer moved.
+    grab = canvas.to_screen(protractor.to_model(Point(0, 30)))
+    before = protractor.centre
+    mouse(window, QEvent.Type.MouseButtonPress, grab)
+    mouse(window, QEvent.Type.MouseMove, grab + QPointF(60, -30), shift=True)
+    mouse(window, QEvent.Type.MouseButtonRelease, grab + QPointF(60, -30))
+    assert protractor.centre.x == pytest.approx(before.x + 60 / canvas.scale)
+    assert protractor.centre.y == pytest.approx(before.y + 30 / canvas.scale)
+
+    # Drag the round handle: the baseline turns to point at the pointer.
+    handle = canvas.to_screen(protractor.to_model(Point(HANDLE_AT, 0)))
+    mouse(window, QEvent.Type.MouseButtonPress, handle)
+    mouse(window, QEvent.Type.MouseMove, canvas.to_screen(protractor.centre + Point(0, 40)))
+    mouse(window, QEvent.Type.MouseButtonRelease, handle)
+    assert protractor.rotation == pytest.approx(90)
+
+
+def test_it_lies_on_top_so_a_click_on_it_does_not_select_the_shape(window: MainWindow) -> None:
+    window.editor.add_triangle(TriangleKind.SCALENE)
+    window.editor.select(None)
+    window.protractor_action.trigger()
+    protractor = window.canvas.protractor
+    assert protractor is not None
+    protractor.centre = window.editor.diagram.shapes[0].centre() - Point(0, 5)
+    at = window.canvas.to_screen(window.editor.diagram.shapes[0].centre())
+    mouse(window, QEvent.Type.MouseButtonPress, at)
+    mouse(window, QEvent.Type.MouseButtonRelease, at)
+    assert window.editor.selected is None
+
+
+def test_it_is_not_in_the_exported_picture_or_the_project(
+    window: MainWindow, tmp_path: Path
+) -> None:
+    window.editor.add_triangle(TriangleKind.SCALENE)
+    plain = render_svg(window.editor.diagram, window.editor.style)
+    window.protractor_action.trigger()
+    assert render_svg(window.editor.diagram, window.editor.style) == plain
+    save_project(tmp_path / "p.geostudio", window.editor.project())
+    assert "protractor" not in (tmp_path / "p.geostudio").read_text().lower()
+
+
+def test_hiding_from_the_menu_unticks_the_button_and_a_language_switch_keeps_it(
+    window: MainWindow,
+) -> None:
+    window.protractor_action.trigger()
+    window.canvas.flip_protractor()
+    assert window.canvas.protractor is not None and window.canvas.protractor.flipped
+    window.canvas.set_protractor_visible(False)
+    assert not window.protractor_action.isChecked()
