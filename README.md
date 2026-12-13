@@ -76,7 +76,7 @@ The first time it starts it offers a short tour; you can repeat it under **Help*
 | Save, open, new | Ctrl+S, Ctrl+O, Ctrl+N (Ctrl+Shift+S saves under a new name). Projects are `.geostudio` files. File > New from template gives ready-made starting points, and File > Open recent reopens your last eight diagrams |
 | Warnings | A label that disagrees with the drawing, angles that do not add up, or an impossible triangle show a warning in the panel with a fix (*Redraw to match* or *Add "Not drawn to scale"*) |
 | Look | Settings > *Look of diagram*: Exam, Bold or Colour. Settings > *Colour scheme*: Light or Dark. *Look of this shape* in a shape's panel changes one shape only |
-| Protractor (for teaching) | *Protractor* button or Ctrl+Shift+P lays a see-through protractor over the diagram. Drag it to move it, drag the round handle to turn it (it lines up with a nearby side; Shift turns freely), drag the square handle on the rim to resize it, right-click to reverse the scale (or Ctrl+Shift+R) or flip it. The pointer shows its reading. It is never saved or exported |
+| Protractor (for teaching) | *Protractor* button or Ctrl+Shift+P lays a see-through protractor over the diagram. Drag it to move it, drag the round handle to turn it (it lines up with a nearby side; Shift turns freely), drag the square handle on the rim to resize it, right-click to reverse the scale (or Ctrl+Shift+R) or flip it. A blue inner row of numbers counts the other way round. The pointer shows its reading. It is never saved or exported |
 | Undo, redo, delete | Ctrl+Z, Ctrl+Y, Delete |
 | Copy into Word | *Copy for Word* (Ctrl+C), then paste |
 | Save as a picture file | *Save picture* (Ctrl+E): PNG, SVG or PDF |

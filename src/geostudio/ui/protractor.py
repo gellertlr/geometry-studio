@@ -5,8 +5,9 @@ never exported. It lives in model millimetres, so it zooms with the diagram and 
 true to a real protractor (radius 50 mm).
 
 Local frame: the centre mark is the origin and the baseline runs along +x. The half disc lies
-on the +y side (the -y side when the protractor is flipped). It carries one scale, which reads
-0° on the right and 180° on the left, or the other way round when reversed.
+on the +y side (the -y side when the protractor is flipped). It has one set of ticks with two
+rows of numbers. The outer (main) row reads 0° on the right and 180° on the left and the inner
+row counts the other way; reversing the scale swaps them.
 """
 
 import math
@@ -23,9 +24,10 @@ MIN_RADIUS = 25.0
 MAX_RADIUS = 100.0
 HANDLE_RADIUS = 5.0  # pixels
 SNAP_DEGREES = 4.0  # a turn this close to the direction of a side sticks to it
-BAND_INNER = 37.0  # mm on a full-size protractor: inside this the plastic is clear
+BAND_INNER = 31.0  # mm on a full-size protractor: inside this the plastic is clear
 
 INK = QColor("#111111")
+INNER_INK = QColor("#0b4f9c")  # the second row is blue, so a class can tell them apart
 GUIDE = QColor(40, 60, 80, 90)
 EDGE = QColor("#33647f")
 CLEAR = QColor(205, 232, 246, 45)
@@ -157,8 +159,8 @@ class Protractor:
         """Draw the protractor. `to_screen` maps model points to pixels; `scale` is px per mm.
 
         It looks like a school protractor: clear plastic in the middle, a frosted band that
-        carries the scale, and a ruler along the flat edge. Its colours are fixed, so it
-        reads the same in the light and the dark theme.
+        carries the two rows of numbers, and a ruler along the flat edge. Its colours are fixed,
+        so it reads the same in the light and the dark theme.
         """
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -201,6 +203,16 @@ class Protractor:
             outward = self.rotation + self.side * placed
             where = polar(radius - 7.2 * k, placed)
             self._number(painter, where, outward, self.scale_value(degrees), INK)
+        # A second row counts the other way round. It has less room round its arc, so its
+        # figures are a little smaller.
+        font.setPixelSize(max(9, round(2.8 * k * scale)))
+        painter.setFont(font)
+        for degrees in range(0, 181, 10):
+            # The two numbers at each end are nudged apart so that they do not run together.
+            placed = {0: 3, 10: 11, 170: 169, 180: 177}.get(degrees, degrees)
+            outward = self.rotation + self.side * placed
+            where = polar(radius - 14.4 * k, placed)
+            self._number(painter, where, outward, 180 - self.scale_value(degrees), INNER_INK)
 
         self._paint_ruler(painter, at, scale)
 

@@ -10,8 +10,8 @@
 ### Changed
 
 - The protractor looks like a school protractor: a clear middle, a frosted band with large bold
-  numbers that follow the curve, and a centimetre ruler on the flat edge. It has one scale, which
-  can be reversed to count from the other end (right-click, View menu or Ctrl+Shift+R).
+  numbers that follow the curve, and a centimetre ruler on the flat edge. A second, blue row
+  of numbers counts the other way round; the two rows can be swapped (right-click, View menu or Ctrl+Shift+R).
 - The release build keeps its temporary build files for 1 day instead of 90, which saves GitHub Actions storage. The finished downloads stay on the release.
 
 ### Added
